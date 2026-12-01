@@ -158,7 +158,7 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     古い HTML のインラインの style・script が新しい CSP で止まる。Chrome で確認）。HTML の構造・文言を変えたら、`PAGE_TEMPLATE_VERSION` を上げる（上げないと、304 で古いページが残る）。
     HEAD は GET と同じ道（ステータス・ヘッダー）を通り、本文だけ返さない。
     CSP は**内容のハッシュ方式**。`'unsafe-inline'` も、リクエストごとの nonce も使わない（304 のヘッダーがブラウザの保存済みの応答に反映され、HTML の nonce とずれて、
-    スクリプトが止まる）。外へ何も読みに行かず（フォント・解析・外部の画像を足さない。**例外は、Request の受付を開いているときの Turnstile だけ**で、視聴者が「Request」を押したときにはじめて読み込む。下の「Requests」）、Cookie も付けない。**利用者の値は、すべて `escapeHtml` を通す**（曲名・タグ・表示名・自己紹介は任意の文字列）。
+    スクリプトが止まる）。外へ何も読みに行かず（フォント・解析・外部の画像を足さない。**例外は、Request の受付を開いているときの Turnstile だけ**で、視聴者が「Request」を押したときにはじめて読み込む。下の「Requests」）、Cookie も付けない（**連打対策として、送れた曲のIDと時刻だけを、視聴者のブラウザの `localStorage`（`sfrq:<username>`。約24時間）に覚え、その曲の「Request」を押せなくする。サーバーへは送らない。ポリシーに書いてある**）。**利用者の値は、すべて `escapeHtml` を通す**（曲名・タグ・表示名・自己紹介は任意の文字列）。
     **Cloudflare が自動で足す Web Analytics のビーコン（`static.cloudflareinsights.com`）は、CSP の `script-src` で止めたままにする。** コンソールの CSP 違反を消すために許可を足さない
     （足すと動き出し、「外へ何も読みに行かない・解析を使わない」に反する。ダッシュボードに無効にする操作が見つからなかった。docs §8「Requests（7.6）」）。
     存在しない・未公開・取り下げは、同じ 404（公開の有無を区別しない）。`noindex` で、`robots.txt` では塞がない（塞ぐと `noindex` が読まれない）。
@@ -166,7 +166,11 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
 -   Requests（7.6。`worker/src/requests.ts`・`turnstile.ts`、migration 0005）。詳細は docs §8「Requests（7.6）」。**視聴者の受付（`POST /requests`。匿名）の順序は変えない: 形の検査 → Turnstile の検証 → 曲IDの確認（R2だけ）→ D1（1文）。**
     D1 に触れる前に弾く（認証の要らない経路。D1 の Free の書き込み 10万行/日を使い切られると、ログイン・Publish・受付が止まる。nonce を D1 に書かないのと同じ）。件数の確認と挿入を分けない
     （受信箱の上限 500件は、`INSERT … SELECT … WHERE (SELECT COUNT(*) …) < ?` の1文）。上限は1人の受信箱を守るだけで、全体の枠を守るのは Turnstile。**曲名・アーティスト名は、公開スナップショットの値を保存する**
-    （視聴者の入力を使わない）。**視聴者を指す値（IPアドレスなど）は、保存せず、Turnstile にも送らない。** レート制限に WAF の1ルール（`/auth/apple/login` が使用済み）も、Workers の Rate Limiting API（Free で使えるか資料に無い）も使わない。
+    （視聴者の入力を使わない）。**視聴者の名前（`nickname`）は、動物の絵文字と色の選択式**（`"fox:red"`。`worker/src/requestNickname.ts` の許可リストのIDだけを受け付け、片方だけも可、それ以外は 400）。
+    **自由入力の欄・文字列を戻さない**（不適切な言葉・攻撃的な言葉・個人情報が、匿名の視聴者から持ち主へ届き、持ち主は削除しかできない。禁止語のリストは、網羅できず誤検出もあるので、主たる対策にしない。7.7 で決めた）。
+    列名・項目名は `nickname` のまま（0005 は書き換えない）。許可リストは Worker とアプリ（`src/domain/requestNickname.ts`）で**別に持ち**、公開ページの名前・アプリの文言（`requests.animal.*`・`requests.color.*`）と、4か所を一緒に直す
+    （`src/domain/requestNickname.test.ts` が一致を確かめる）。アプリは、知らない値を文字のまま出さず「匿名」にする。
+    **視聴者を指す値（IPアドレスなど）は、保存せず、Turnstile にも送らない。** レート制限に WAF の1ルール（`/auth/apple/login` が使用済み）も、Workers の Rate Limiting API（Free で使えるか資料に無い）も使わない。
     **`TURNSTILE_SITE_KEY`（`wrangler.jsonc` の vars）が空のあいだは、受付を閉じる**（公開ページは受付の操作も曲のIDも CSP の許可も出さず、`POST /requests` は 404）。緊急に止めるときも、空にしてデプロイする。
     **Cloudflare のテスト用のキー（常に通る）を本番に置かない**（`worker/test/config.test.ts` が、空か `0x4…` の形だけを通す）。設定の不備（`invalid-input-secret` など）を視聴者の失敗（403）にしない（503）。
     公開ページのスクリプト（`PAGE_SCRIPT`）は**定数のまま**にする（サイトキー・ユーザー名・文言は `<dialog>` の `data-*` 属性で渡す。値を埋めると CSP のハッシュが変わる）。「Request」ボタンは、スクリプトが行に足す
