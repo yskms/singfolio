@@ -157,9 +157,20 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     古い HTML のインラインの style・script が新しい CSP で止まる。Chrome で確認）。HTML の構造・文言を変えたら、`PAGE_TEMPLATE_VERSION` を上げる（上げないと、304 で古いページが残る）。
     HEAD は GET と同じ道（ステータス・ヘッダー）を通り、本文だけ返さない。
     CSP は**内容のハッシュ方式**。`'unsafe-inline'` も、リクエストごとの nonce も使わない（304 のヘッダーがブラウザの保存済みの応答に反映され、HTML の nonce とずれて、
-    スクリプトが止まる）。外へ何も読みに行かず（フォント・解析・外部の画像を足さない）、Cookie も付けない。**利用者の値は、すべて `escapeHtml` を通す**（曲名・タグ・表示名・自己紹介は任意の文字列）。
+    スクリプトが止まる）。外へ何も読みに行かず（フォント・解析・外部の画像を足さない。**例外は、Request の受付を開いているときの Turnstile だけ**で、視聴者が「Request」を押したときにはじめて読み込む。下の「Requests」）、Cookie も付けない。**利用者の値は、すべて `escapeHtml` を通す**（曲名・タグ・表示名・自己紹介は任意の文字列）。
     存在しない・未公開・取り下げは、同じ 404（公開の有無を区別しない）。`noindex` で、`robots.txt` では塞がない（塞ぐと `noindex` が読まれない）。
-    曲のIDは、まだ HTML に出さない（7.6 の Request で要る。出すときはポリシーの「公開されるもの」を確かめる）。
+    曲のID（`data-id`）は、**Request の受付を開いているときだけ** HTML に出す（閉じているときは 7.5 のまま）。
+-   Requests（7.6。`worker/src/requests.ts`・`turnstile.ts`、migration 0005）。詳細は docs §8「Requests（7.6）」。**視聴者の受付（`POST /requests`。匿名）の順序は変えない: 形の検査 → Turnstile の検証 → 曲IDの確認（R2だけ）→ D1（1文）。**
+    D1 に触れる前に弾く（認証の要らない経路。D1 の Free の書き込み 10万行/日を使い切られると、ログイン・Publish・受付が止まる。nonce を D1 に書かないのと同じ）。件数の確認と挿入を分けない
+    （受信箱の上限 500件は、`INSERT … SELECT … WHERE (SELECT COUNT(*) …) < ?` の1文）。上限は1人の受信箱を守るだけで、全体の枠を守るのは Turnstile。**曲名・アーティスト名は、公開スナップショットの値を保存する**
+    （視聴者の入力を使わない）。**視聴者を指す値（IPアドレスなど）は、保存せず、Turnstile にも送らない。** レート制限に WAF の1ルール（`/auth/apple/login` が使用済み）も、Workers の Rate Limiting API（Free で使えるか資料に無い）も使わない。
+    **`TURNSTILE_SITE_KEY`（`wrangler.jsonc` の vars）が空のあいだは、受付を閉じる**（公開ページは受付の操作も曲のIDも CSP の許可も出さず、`POST /requests` は 404）。緊急に止めるときも、空にしてデプロイする。
+    **Cloudflare のテスト用のキー（常に通る）を本番に置かない**（`worker/test/config.test.ts` が、空か `0x4…` の形だけを通す）。設定の不備（`invalid-input-secret` など）を視聴者の失敗（403）にしない（503）。
+    公開ページのスクリプト（`PAGE_SCRIPT`）は**定数のまま**にする（サイトキー・ユーザー名・文言は `<dialog>` の `data-*` 属性で渡す。値を埋めると CSP のハッシュが変わる）。「Request」ボタンは、スクリプトが行に足す
+    （HTML に出さない。サーバーの CPU を増やさない）。Turnstile のトークンは1回きりなので、送ったあとは成功・失敗とも取り直す。Turnstile は、押したときにだけ読み込む（ふだんの閲覧で、外へ読みに行かない）。
+    受信済みの Request は Unpublish で消さない（読める・消せる。受付は止まる）。アカウントの削除では `ON DELETE CASCADE` で消える。
+    アプリ（`Services.requests`・`app/requests.tsx`）は、**Requests の画面を開いたときと、引いて更新したときだけ読む**（認証つきの通信で、`users.last_active_at` が進む。Profile の表示・起動時・背景で、件数のために読まない。
+    端末の中だけの利用で時刻を進めない決まりと揃える。Profile の入口に件数を出さない）。入口もルートも `account.available` のゲートの後ろ。
 -   公開スナップショット（`snapshot.ts`）は**許可リストで新しく作る**。入力をそのまま（`{ ...song }` で）保存しない。My Key・Private Note・status は型にも入れない。
     上限（曲 **1000**・本文512KiB）は、Free の CPU 10ms に初回でも収まるよう**実測して決めた値**。上げるときは `npm run bench:snapshot` と workerd で実測し直す（3000曲は初回に10msを超えた）。
     **ただし、本番の実測（7.4.11）では、1000曲の Publish が 8〜19ms で、10ms を超えた回があった（打ち切りは起きていない）。「収まる」と前提にしない。

@@ -7,7 +7,7 @@ v1.0の作業（0〜6章。保存・管理は端末内で完結し、外部通�
 v1.0より後（公開機能・Requests）の実装順序は、
 `singfolio-publishing-backend.md` §9 を参照。進捗は「7. 公開機能」に書く。
 
-**現在地**：6. リリース準備（6.5・6.8が残り。6.1・6.2・6.3・6.4・6.6・6.7は完了。6.4は、iOS の 1.0 を審査に提出して、審査を通って公開された。Android は、6.8 の変更を含む AAB（versionCode 4）を作って、内部テストへアップロードして、Pixel 11 で確認した。Play Console の申告・掲載を入力して、製品版の審査へ送信し、審査を通って公開された。iOS も審査を通って公開され、紹介ページに両ストアのバッジを載せた。6.8は、アプリの変更・スクリーンショットの撮り直し・ストアの文の修正・両ストアへの入力・Android の実機での確認まで済んだ）。7. 公開機能（v1.0より後）は、7.1（バックエンドの技術検証と選定）が済み、7.2（実装前に確かめること）も済んだ（Appleの公開鍵の取得・`singfolio.app` の取得・認証の方式の決定・Freeプランでの放置後の再アクセス。ログイン手段はiOS・Androidとも、AppleとGoogleに決めた）。7.3 は、小さな作業（7.3.1 から 7.3.13）に分けた。7.3.1（利用者の前提の準備）は済んだ。7.3.2（Workerの土台）も済んだ（本番のD1とWorkerを作り、`singfolio.app` で404を返す状態）。7.3.3（nonce の発行・検証・使用済みの記録と HTTPS の検査）も済んだ（本番へデプロイして、HTTPが403、HTTPSが200になることを実測した。レート制限は Worker に入れない。WAFが Worker より前で効くことも実測した）。7.3.4（IDトークンの検証と、ログイン手段の引き当て）も済んだ（jose で検証し、模擬の発行元でテストした。本物のトークンでの確認は 7.3.7・7.3.8）。7.3.5（セッションとログイン・ログアウトのエンドポイント）も済んだ（模擬の発行元とローカルのD1でテストし、workerd でも動きを確かめた）。7.3.4 以降の Worker は、7.3.13 で本番へデプロイした。7.3.6（アプリ側の認証の土台）も済んだ（HTTP・SecureStore・初回起動での破棄・ログアウト。画面は無く、何も送らない。AndroidエミュレータとiOS Simulatorで確かめた）。7.3.7（Appleのサインイン）も済んだ（AppleのIDトークンの `nonce` の確認は、7.3.13 へ移した）。7.3.8（Googleのサインイン）も済んだ（iOS Simulatorで、取りやめ・成功・2回目のログインを確かめた。Androidの成功経路は、7.3.13 へ移した）。7.3.9（AndroidのAppleログイン。Web経由）も済んだ（Workerのコールバックと認可コードの交換、アプリのCustom Tabと戻りのURL。Androidエミュレータで、Custom Tab から Worker の302、アプリが `code` を受け取るまでを確かめた。本物のAppleでの交換は 7.3.13）。7.3.10（ほかの端末のログアウト・アカウントの削除・Appleのサーバー間通知）も済んだ（Worker: `POST /auth/logout-others`・`POST /auth/delete`・`POST /auth/apple/notifications`、アプリ: `account.signOutOthers()`・`account.deleteAccount()`。Nodeのテストと、workerd での疎通を確かめた。画面は 7.3.11、本物のAppleでの確認は 7.3.13）。7.3.11（アカウントの画面）も済んだ（Settings の `Account`。サインイン・サインアウト・ほかの端末のサインアウト・削除。iOS Simulator で、サインアウト中・サインイン中・各確認・取りやめ・失敗の表示を確かめた。リリースのビルドでは 7.3.13 まで出さない）。7.3.12（申告と文書。未使用のアカウントの自動削除、ポリシーとストアの申告の下書き）も済んだ。7.3.13（実機と署名したビルドでの確認。本番のWorkerへデプロイして、主要な経路を確かめた）も済み、7.3 は完了した。7.4 は、小さな作業（7.4.1 から 7.4.11）に分けた。7.4.1（準備と決定。R2 のバケット `singfolio-snapshots` を作成済み。公開アクセスは無効）から 7.4.5（Worker）までと、7.4.6（アプリの Publish の土台。Service まで）と 7.4.7（Public Profile の画面。Profile から開く。`account.available` のビルドだけ）と、7.4.8（公開するタグの選び方。Public Profile から開く Public Tags 画面）と、7.4.9a（未公開の変更の数え方。Public Profile に「N unpublished changes」を出す）と、7.4.9b（Auto Publish。Public Profile のスイッチ。既定オフ）と、7.4.10（文書。ポリシーとストアの申告の下書き）と、7.4.11（確認。本番へ migration 0004 を適用して Worker をデプロイし、iOS Simulator から本物のサーバーで確かめた。Android・実機でしか確かめられないことは、アカウントを出す版のリリース前に回した）は済んだ。7.5 は、小さな作業（7.5.1 から 7.5.4）に分けた。7.5.1（公開ページの Worker。`singfolio.app/<username>`。R2 だけから表示。ローカルの workerd とヘッドレスの Chrome で確かめた）と 7.5.2（文書）と 7.5.3（アプリの `Open Page`・`Share Link`。コピーは OS の共有シート）と 7.5.4（本番での確認。Worker をデプロイして、`curl` と `wrangler tail` で確かめた）は済み、7.5 は完了した
+**現在地**：6. リリース準備（6.5・6.8が残り。6.1・6.2・6.3・6.4・6.6・6.7は完了。6.4は、iOS の 1.0 を審査に提出して、審査を通って公開された。Android は、6.8 の変更を含む AAB（versionCode 4）を作って、内部テストへアップロードして、Pixel 11 で確認した。Play Console の申告・掲載を入力して、製品版の審査へ送信し、審査を通って公開された。iOS も審査を通って公開され、紹介ページに両ストアのバッジを載せた。6.8は、アプリの変更・スクリーンショットの撮り直し・ストアの文の修正・両ストアへの入力・Android の実機での確認まで済んだ）。7. 公開機能（v1.0より後）は、7.1（バックエンドの技術検証と選定）が済み、7.2（実装前に確かめること）も済んだ（Appleの公開鍵の取得・`singfolio.app` の取得・認証の方式の決定・Freeプランでの放置後の再アクセス。ログイン手段はiOS・Androidとも、AppleとGoogleに決めた）。7.3 は、小さな作業（7.3.1 から 7.3.13）に分けた。7.3.1（利用者の前提の準備）は済んだ。7.3.2（Workerの土台）も済んだ（本番のD1とWorkerを作り、`singfolio.app` で404を返す状態）。7.3.3（nonce の発行・検証・使用済みの記録と HTTPS の検査）も済んだ（本番へデプロイして、HTTPが403、HTTPSが200になることを実測した。レート制限は Worker に入れない。WAFが Worker より前で効くことも実測した）。7.3.4（IDトークンの検証と、ログイン手段の引き当て）も済んだ（jose で検証し、模擬の発行元でテストした。本物のトークンでの確認は 7.3.7・7.3.8）。7.3.5（セッションとログイン・ログアウトのエンドポイント）も済んだ（模擬の発行元とローカルのD1でテストし、workerd でも動きを確かめた）。7.3.4 以降の Worker は、7.3.13 で本番へデプロイした。7.3.6（アプリ側の認証の土台）も済んだ（HTTP・SecureStore・初回起動での破棄・ログアウト。画面は無く、何も送らない。AndroidエミュレータとiOS Simulatorで確かめた）。7.3.7（Appleのサインイン）も済んだ（AppleのIDトークンの `nonce` の確認は、7.3.13 へ移した）。7.3.8（Googleのサインイン）も済んだ（iOS Simulatorで、取りやめ・成功・2回目のログインを確かめた。Androidの成功経路は、7.3.13 へ移した）。7.3.9（AndroidのAppleログイン。Web経由）も済んだ（Workerのコールバックと認可コードの交換、アプリのCustom Tabと戻りのURL。Androidエミュレータで、Custom Tab から Worker の302、アプリが `code` を受け取るまでを確かめた。本物のAppleでの交換は 7.3.13）。7.3.10（ほかの端末のログアウト・アカウントの削除・Appleのサーバー間通知）も済んだ（Worker: `POST /auth/logout-others`・`POST /auth/delete`・`POST /auth/apple/notifications`、アプリ: `account.signOutOthers()`・`account.deleteAccount()`。Nodeのテストと、workerd での疎通を確かめた。画面は 7.3.11、本物のAppleでの確認は 7.3.13）。7.3.11（アカウントの画面）も済んだ（Settings の `Account`。サインイン・サインアウト・ほかの端末のサインアウト・削除。iOS Simulator で、サインアウト中・サインイン中・各確認・取りやめ・失敗の表示を確かめた。リリースのビルドでは 7.3.13 まで出さない）。7.3.12（申告と文書。未使用のアカウントの自動削除、ポリシーとストアの申告の下書き）も済んだ。7.3.13（実機と署名したビルドでの確認。本番のWorkerへデプロイして、主要な経路を確かめた）も済み、7.3 は完了した。7.4 は、小さな作業（7.4.1 から 7.4.11）に分けた。7.4.1（準備と決定。R2 のバケット `singfolio-snapshots` を作成済み。公開アクセスは無効）から 7.4.5（Worker）までと、7.4.6（アプリの Publish の土台。Service まで）と 7.4.7（Public Profile の画面。Profile から開く。`account.available` のビルドだけ）と、7.4.8（公開するタグの選び方。Public Profile から開く Public Tags 画面）と、7.4.9a（未公開の変更の数え方。Public Profile に「N unpublished changes」を出す）と、7.4.9b（Auto Publish。Public Profile のスイッチ。既定オフ）と、7.4.10（文書。ポリシーとストアの申告の下書き）と、7.4.11（確認。本番へ migration 0004 を適用して Worker をデプロイし、iOS Simulator から本物のサーバーで確かめた。Android・実機でしか確かめられないことは、アカウントを出す版のリリース前に回した）は済んだ。7.5 は、小さな作業（7.5.1 から 7.5.4）に分けた。7.5.1（公開ページの Worker。`singfolio.app/<username>`。R2 だけから表示。ローカルの workerd とヘッドレスの Chrome で確かめた）と 7.5.2（文書）と 7.5.3（アプリの `Open Page`・`Share Link`。コピーは OS の共有シート）と 7.5.4（本番での確認。Worker をデプロイして、`curl` と `wrangler tail` で確かめた）は済み、7.5 は完了した。7.6（Requests）は、小さな作業（7.6.1 から 7.6.6）に分けた。7.6.1（決定）から 7.6.5（文書）までは済んだ（Worker の `POST /requests`・所有者の読み取り・削除、公開ページの受付の操作、アプリの Requests 画面。ローカルの workerd とヘッドレスの Chrome で、本物の Turnstile のテスト用キーを通して確かめた）。残りは 7.6.6（本番での確認。Turnstile のウィジェットを作るなどの、利用者の作業が先）
 
 ## 0. 企画・設計
 
@@ -423,25 +423,30 @@ v1.0より後（公開機能・Requests）の実装順序は、
         10ms を超えた回があった（打ち切りは無し）。上限を保つかは 7.7 の判断(1)と合わせて決める。** 詳細は §8「公開ページ（7.5）」。
         **確かめていないこと**: Safari・iOS・Android のブラウザ、日本語IMEでの入力、スクリーンリーダー、リンクのプレビュー（`og:image`）、長い曲名・多数のタグでの見た目（§8「公開ページ（7.5）」）
 -   [ ] 7.6 Requests（所有者がアプリ内の一覧で受け取る）。プライバシーポリシー・ストアの申告を直す
-    （視聴者のRequest。Turnstileとレート制限が扱う情報、ニックネーム）
-    **着手前に決めること（未決。7.6 の最初の作業でdocsに書く）**:
-    -   レート制限の置き場。WAFのRate limiting rules（Freeは1ルール）は、`/auth/apple/login` で使用済み。Workers の Rate Limiting API がFreeで使えるかは、資料に書かれていない（あらためて資料を引いても、書かれていなかった。デプロイして確かめる）。
-    -   D1の書き込み枠の守り方。1アカウントの受信箱の件数上限は、1人の受信箱があふれるのを防ぐだけで、多数の `username` に分けた書き込みからは、全体の枠（Freeは10万行/日）を守れない。
-        順序は「Turnstile の検証 → 曲IDの確認（R2だけ）→ D1」とし、D1に触れる前に弾く（件数の確認も、検証のあと。上限の判定と挿入は、1文にまとめる案）。全体の書き込みが増えたときの止め方は、未決。
-    -   公開ページの規則の例外。Turnstile は、CLAUDE.md と §8「公開ページ（7.5）」の「外へ何も読みに行かない」の例外になる（直す場所はポリシーだけではない）。CSP は、押したときだけ読み込む形でも、常に
-        `script-src`・`frame-src` に `https://challenges.cloudflare.com` を許す必要がある。ハッシュ方式のままで、動的に足した `<script src>` が通るかは、実ブラウザで確かめる。
-        ページのスクリプトが受付へ `POST` するには `connect-src 'self'` も要る（今は `default-src 'none'`・`form-action 'none'`）。
-    -   測定の対象に、受付の `POST` を足す（上の 7.7 の判断(1)）。
-    -   Unpublish したあと、受信済みの Request を残すか。残す案（§6・§8「実装時に決めること」）では、公開していないアカウントも、Requests の画面を開けば `last_active_at` が進む
-        （開いたことは利用とみなす。上の読み取りの項と同じ）。残さない案なら、非公開のあいだに読める Request は無い。
-    -   所有者が Request を削除・拒否する手段（不適切なニックネームへの対応を含む。§8「実装時に決めること」）。
-    -   Requests の読み取りは、認証つきの通信なので `users.last_active_at` を進める（`authenticateSession`。24時間に1回）。アプリは、Requests の画面を開いたときだけ読み、Profile の表示や起動時に、
-        件数の確認のために自動で読まない（公開していないアカウントの自動削除の対象で、端末の中だけの利用で時刻を進めない決まりと揃える）。アカウントを削除したときは、`requests` を `users` への
-        `ON DELETE CASCADE` で消す（`profiles` と同じ）。
+    （視聴者のRequest。Turnstileとレート制限が扱う情報、ニックネーム）。内容は `singfolio-publishing-backend.md` §7・§8「Requests（7.6）」。
+    -   [x] 7.6.1 決定（§8「Requests（7.6）」に書いた）。**レート制限**: WAF の1ルール（Free）は `/auth/apple/login` が使用済みで、Workers の Rate Limiting API は Free で使えるかが資料に無い
+        （再確認しても無かった）ので、どちらも使わず、**Turnstile と、1アカウントの受信箱の上限（500件）**で守る（IPアドレスは使わない・保存しない）。**書き込み枠**: 順序は「形 → Turnstile → R2 → D1（1文）」。
+        多数のアカウントに分けた書き込みから全体の枠を守るのは Turnstile だけ。緊急の停止は、`TURNSTILE_SITE_KEY` を空にしてデプロイ（受付を閉じる）。**公開ページの例外**: Turnstile は、押したときにだけ読み込み、
+        CSP に `script-src`・`frame-src`（`challenges.cloudflare.com`）と、受付の POST のための `connect-src 'self'` を足す（受付を閉じているときは 7.5 のまま）。**Unpublish のあと**: 受信済みの Request は残し、
+        読める・消せる（受付は止まる）。**削除・拒否**: 1件、またはその曲の分をまとめて削除（拒否は削除で足りる）。**`last_active_at`**: 読み取りは認証つきの通信なので進む。アプリは、画面を開いたときと
+        引いて更新したときだけ読み、Profile の表示・起動時には読まない。アカウント削除で Request も消える（`ON DELETE CASCADE`）
+    -   [x] 7.6.2 Worker: migration 0005（`requests`。`WITHOUT ROWID`・索引1つで、1件2行）、`POST /requests`（匿名。Turnstile → R2 → D1 の1文）、`GET /me/requests`・`POST /me/requests/delete`、
+        `turnstile.ts`、設定（`TURNSTILE_SITE_KEY`・`TURNSTILE_SECRET_KEY`）。Node のテスト（受付の順序・上限・閉じる条件・失敗・他人の分に触れないこと・アカウント削除・スキーマ・設定）
+    -   [x] 7.6.3 Worker: 公開ページの受付の操作（行ごとの「Request」ボタン・`<dialog>`・Turnstile の読み込み・CSP・ETag）。ページのスクリプトを、最小のDOMと模擬の Turnstile でテスト。
+        ローカルの workerd と、ヘッドレスの Chrome で、本物の Turnstile（テスト用キー）を通して、送信から D1 の1行までと、CSP の違反が無いことを確かめた（ライト・ダーク）
+    -   [x] 7.6.4 アプリ: Requests 画面（曲ごと・件数の多い順、1件・曲ごとの削除、引いて更新）、Profile の入口（`account.available` のビルドだけ）、`Services.requests`、文言（英語・日本語）。
+        Node のテスト（Repository・Service・文言）。iOS Simulator（日本語）で、偽の Service で表示を確かめた
+    -   [x] 7.6.5 文書: ポリシーの下書き（Requests from visitors・Visitors の例外・自動削除の「使った」・アカウント削除）、ストアの申告（§6。Requests の扱い・年齢指定・UGC・データの種類）、§8、CLAUDE.md
+    -   [ ] 7.6.6 本番での確認。**利用者の作業が先に要る**: Turnstile のウィジェット（ホスト名 `singfolio.app`）、`wrangler secret put TURNSTILE_SECRET_KEY`、`wrangler.jsonc` の `TURNSTILE_SITE_KEY`、
+        `wrangler d1 migrations apply DB --remote`（0005）、デプロイ（§8「Requests（7.6）」の「利用者の作業」）。そのあと、本番で、受付・読み取り・削除・Unpublish のあとの受付の停止・
+        アカウント削除での削除、`requests` の `meta.changes`・索引を確かめる。**確かめていないこと**は §8「Requests（7.6）」（Safari・iOS・Android のブラウザ、日本語IME、スクリーンリーダー、
+        アプリの削除操作、Android・実機、受付の `POST` の CPU 時間（7.7 の判断(1)））
 -   [ ] 7.7 アカウントを出す版のリリース（7.3〜7.6 を含む版）。**ここまでに残した未決・未確認を拾う場所。** 次を、リリースの前に済ませる。
     -   7.3.12 の「ユーザーの判断・作業が要る点」（iOS の App プライバシー・Google の同意画面の本番化・Play Console の申告・ポリシーの施行日）と、ポリシー・ストアの申告の反映
         （`singfolio-privacy-policy-next.md` を `privacy-policy.md` に。`singfolio-store-listing.md` §6）。
     -   リリースの手順: `ACCOUNT_ENABLED`（`src/services/index.ts`）と `eas.json` の `account-test` を外す。7.3.13 の確認用ビルドはリリースしない（CLAUDE.md「アカウント（アプリ側）」）。
+    -   7.6.6 の本番での確認（Turnstile のウィジェット・本物の秘密鍵・本番での通し）と、Requests のアプリの画面・公開ページの、Android・実機・Safari・iOS・スクリーンリーダーでの確認。
+    -   ポリシー・ストアの申告の Requests の記述が、実際の動き・Cloudflare の説明と合っているか（`singfolio-privacy-policy-next.md` 先頭の注意）。
     -   7.3.13 の「アカウントを出す版のリリース前に見る」と、7.4.11 の「アカウントを出す版のリリース前に、Android・実機で見る」（Android は実機で。Google のサインインは Play 署名のビルドが要る）。
     -   **判断（7.4.11 の所見。§8「7.4.11 の本番での確認の結果」）**: (1) Publish・公開ページ・Request の受付の CPU 時間（保つ・下げる・有料プラン）。**基準は、3つ共通で、打ち切りが起きるかどうかの1点（案）**: **しばらく放置したあとの1回目から、続けて20回程度**、
         1000曲の Publish を送り（冷えた状態と連続を1回の測定にまとめる。繰り越しがあるなら、最も厳しい条件で、実際の使い方より重い）、`exceededCpu`・Error 1102 が1回でも出たら、手を打つ。

@@ -419,6 +419,8 @@ v1.0では公開プロフィールではなく、端末内のプロフィール�
     `singfolio-publishing-backend.md` §6）。
 -   **`Public Profile`**（公開機能。`Show My Songs` の下の、枠付きのボタン）は、アカウントが使えるビルド（`account.available`）だけに出す。
     リリースのビルドでは 7.3.13 まで出さない（Settings の `Account` と同じゲート）。
+-   **`Requests`**（公開機能。`Public Profile` の下の、枠付きのボタン）は、`Public Profile` と同じゲート（`account.available`）だけに出す。**件数などは出さない**:
+    読み取りは認証つきの通信で、Profile を開くたびに送ると、端末の中だけの利用で「最後に使った時刻」が進むため（下の Requests）。
 -   **設定は持たない**（`Appearance`・`Language`・`Suggestions`・`Tags`・`Artists`・`About` は、Settings タブ。
     §9）。以前は、`Show My Songs` の下に区切り線を挟んで並べていたが、別のタブにした。
 
@@ -499,6 +501,40 @@ Hides your public page. ...
     オンで公開中のときだけ、状態の行を出す: 通信の失敗は「変更を送れませんでした。自動でやり直します」（控えめな色）、止まっているときは、理由（公開ページが、この端末の最後の公開のあとに変わった・
     曲が1000を超える・それ以外）をエラーの色で。食い違いの文言は、別の端末とは断定しない（応答を受け取れなかった自分の公開でも、同じ状態になる）。止まった理由は、`Publish Now` で解決する（置き換えの確認・理由の文言）。保存に失敗したらスイッチを戻して文言を出す。実行中は切り替えられない。
     自動で Publish できたら、「N unpublished changes」を数え直し、最終公開の時刻などを最新にする（入力中の Display Name・Bio には触れない）。
+
+### Requests
+
+Profile の `Requests` から開く画面（`app/requests.tsx`。連打で重ねない。Public Profile と同じゲート: アカウントが使えるビルドだけで、`singfolio://requests` でも、そうでなければ先頭の画面へ戻す）。
+公開ページを見た人が送った「この曲を歌ってほしい」を読む・消す（7.6）。
+
+``` text
+Requests
+
+Songs that people asked you to sing from your public page. Only you can see this.
+
+Blue Hour                                  [ 3 requests ]
+Aoi Lane
+Hana                                              [trash]
+2026-12-01 11:17
+Anonymous                                         [trash]
+2026-12-01 10:17
+Kenji                                             [trash]
+2026-11-30 12:17
+Delete all for this song
+
+Sakura                                     [ 2 requests ]
+...
+```
+
+-   **曲ごとにまとめる**。曲は、Request の数が多い順（同数なら、最後に受け取った Request が新しい順。それも同じなら曲名順）。1つの曲の中は新しい順。曲名・アーティスト名は、**Request を受け取った時点の値**
+    （あとで曲が変わっても、端末から消えても、そのまま読める）。ニックネームが無い Request は「Anonymous」（匿名）。日時は端末のタイムゾーンの `YYYY-MM-DD HH:mm`。
+-   **削除**: 1件はゴミ箱のアイコン、その曲の分は `Delete all for this song`（Request が2件以上の曲だけ）。どちらも確認のダイアログを出す（元に戻せない）。不適切なニックネームへの対応も、削除で行う。
+    消している最中は、そのボタンを押せない。成功したら、読み直さずに画面から外す。失敗は、ダイアログで伝える（通信・サインインの文言は Account・Public Profile と同じ）。
+-   **読むのは、画面を開いたときと、引いて更新したときだけ**。読み取りは認証つきの通信で、サーバーの「最後に使った時刻」が進む（公開していないアカウントの自動削除の基準）。
+    Profile の表示・起動時・背景では読まない。
+-   Unpublish したあとも読める（受信済みの Request は残る。新しい Request は受け付けない）。0件のときは `No requests yet` の案内。
+-   読み込みの失敗は、ErrorBoundary に伝えず、画面の中で出す（通信の失敗は起こりうる）。最初の読み込みの失敗は、メッセージと `Try again`。読み直しの失敗は、一覧を残して、上にメッセージを出す。
+    サインインが外れていたとき（401）は、サインアウトされたと伝える（端末のセッションは捨てられている）。
 
 ### Public Tags
 

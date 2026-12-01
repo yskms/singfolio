@@ -167,12 +167,11 @@ Unpublishしても端末内のレパートリーデータは削除しない。
 
 Unpublishは、R2の公開スナップショットを削除する操作。公開ページは表示されなくなり、Requestの受付
 （スナップショットにある曲だけを受け付ける。§7）も止まる。`username` は所有者のものとして確保したまま
-（D1のプロフィールは残す）にして、受信済みのRequestは、アプリで読める状態のまま残す（案。§8「実装時に
-決めること」）。アカウントを削除したときは、D1の行もR2のスナップショットも、すべて消す。
+（D1のプロフィールは残す）にして、受信済みのRequestは、アプリで読める状態のまま残す（決定。7.6。§8「Requests（7.6）」）。アカウントを削除したときは、D1の行もR2のスナップショットも、すべて消す。
 
 ## 7. Requests
 
-Requestsは将来追加する。
+7.6 で実装した（決定と実装の詳細は §8「Requests（7.6）」）。
 
 データの方向はPublishとは逆になる。
 
@@ -647,7 +646,7 @@ AppleとGoogleの仕様は、各社の公式資料で確かめた（Appleは、I
     そのまま書く: サインインできるなら、アプリ内で削除する（再認証が通る）。サインインできないなら、最後に使ってから1年で自動削除される
     （「未使用のアカウントの自動削除」。公開ページのあるアカウントは対象外。7.4。ポリシーの下書きに書いた）。メールの依頼を受けても、運営者が行えるのは、手順の案内までで、アカウントを引いて消す手順は無い
     （本人確認の手段が無い。作らない）。アプリの画面には、依頼先を出さない（連絡先が変わっても、アプリの更新が要らないように）。
--   **R2のスナップショット・`profiles`・`username` の退避は、7.4.5 で足した（実装済み）。Requestの削除は 7.6。** `deleteUserAccount`（`worker/src/account.ts`）が行う（自己削除と `account-deleted` の両方が、この関数を使う）。
+-   **R2のスナップショット・`profiles`・`username` の退避は、7.4.5 で足した（実装済み）。Request は、`users` への `ON DELETE CASCADE`（0005）で消える（7.6）。** `deleteUserAccount`（`worker/src/account.ts`）が行う（自己削除と `account-deleted` の両方が、この関数を使う）。
     順序は、「`username` を読む → R2のスナップショットを消す → D1の行を消す」。R2の削除に失敗したら、D1の行を残して失敗にする（行が無いと、消し残した
     スナップショットのキーが分からなくなる）。失敗は、自己削除では 503 `service_unavailable`（何も消えていない。`T` は使用済みなので、再認証からやり直す）、`account-deleted` では 503
     （Appleが再送するかは分からない。再送されなければ、公開ページのあるアカウントは、自動削除の対象外のまま残る）。D1の行を消すバッチに、`username` を `retired_usernames` へ移す文を入れる
@@ -1171,9 +1170,10 @@ nonce・セッションの失効・Appleのトークン失効の方式は、「�
 -   検索エンジンへのインデックスの可否（`noindex` にするか）。削除したページが検索結果に残るのは、
     パージできる範囲の外。
     **決定（7.5）: `noindex`。** ヘッダーとメタの両方。`robots.txt` は置かない。
--   Unpublish後の、受信済みのRequestの扱い（残す案。§6）。
--   所有者がRequestを削除・拒否する手段（不適切なニックネームへの対応を含む）。
--   レート制限が何を守るか、と、そのキー（IPアドレスを使うか。使う場合も保存しない案を基本とし、プライバシーポリシーに書く）。
+-   Unpublish後の、受信済みのRequestの扱い（残す案。§6）。**決定（7.6）: 残す**（読める・消せる。受付は止まる）。§8「Requests（7.6）」。
+-   所有者がRequestを削除・拒否する手段（不適切なニックネームへの対応を含む）。**決定（7.6）: 1件、またはその曲の分をまとめて削除できる**（拒否は、削除で足りる）。同じ節。
+-   レート制限が何を守るか、と、そのキー（IPアドレスを使うか。使う場合も保存しない案を基本とし、プライバシーポリシーに書く）。**Request の受付（7.6）の決定は、§8「Requests（7.6）」**
+    （WAF の1ルールは使用済みなので使わず、Turnstile と受信箱の上限で守る。IPアドレスは使わない・保存しない）。
     先に、守るものを切り分ける。**決定（2026-11-15）: `POST /auth/nonce` には、Workerの中のレート制限を入れない。** このエンドポイントは
     D1に書かず、1回の呼び出しの費用はHMACの計算だけで、外部サービスも呼ばない（乱用で増える費用が無い）。日次のリクエスト上限は、まず残る
     リスクとして受け入れる。WAFのRate limiting rules（1ルール）は実測した（下）。
@@ -1243,7 +1243,7 @@ D1
   used_nonces  使用済みのnonce（リプレイを弾く。期限を過ぎたものは消す）
   profiles     username・Display Name と Bio の控え・スナップショットの版・公開中の印（0004）
   retired_usernames  削除したアカウントの username（再利用させない。ユーザーIDと結びつけない。0004）
-  requests     Request（曲ID・曲名・アーティスト名・ニックネーム・日時）
+  requests     Request（曲ID・曲名・アーティスト名・ニックネーム・日時。0005。視聴者を指す値は持たない）
 
 R2
   public/{username}.json   公開スナップショット（プロフィール + Readyの曲の一覧）。ユーザーごとに1オブジェクト
@@ -1685,12 +1685,13 @@ Free の CPU 時間は1リクエスト10ms。「isolate ごとに、たまに上
 -   **`noindex`（決定）。** `X-Robots-Tag: noindex` と `<meta name="robots" content="noindex">`。取り下げたページが検索結果に残るのは、こちらから消せないため。公開ページを、検索エンジンで
     見つけてもらう機能は、いまは持たない（持つなら、公開するかを利用者が選ぶ形にする）。**`robots.txt` で塞がない**（塞ぐと、クローラーが `noindex` を読めない）。リンクのプレビュー
     （`og:title`・`og:description`・`og:image`）は、`noindex` と関係なく取得される。`og:image` は紹介ページの共通の画像（GitHub Pages）で、ページごとの画像は作らない。
--   **CSP と外部への読み込み。** 公開ページは、外部へ何も読みに行かない（フォント・画像・スクリプト・解析。Cookie も付けない）。CSP は
+-   **CSP と外部への読み込み。** 公開ページは、外部へ何も読みに行かない（フォント・画像・スクリプト・解析。Cookie も付けない。**例外は、7.6 の Turnstile だけ。視聴者が「Request」を押したときにはじめて読み込む**）。CSP は
     `default-src 'none'; style-src 'sha256-…'; script-src 'sha256-…'（曲が無いページは 'none'）; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`。
     `'unsafe-inline'`・`'unsafe-eval'` は使わない。CSS・スクリプトは、内容が固定の定数なので、**内容のハッシュで許可する**（最初の1回だけ計算して持つ。値を持つだけで、Promise は
     リクエストをまたいで共有しない）。**リクエストごとに変わる nonce は使わない**: 304 のヘッダー（CSP を含む）は、ブラウザが保存済みの応答のヘッダーに反映するので、HTML の nonce とずれて、
     スクリプトが止まる。そのほかのヘッダーは `nosniff`・`X-Frame-Options: DENY`・`Referrer-Policy: no-referrer`。インラインの `style=` 属性は使わない（CSP が許さない）。
-    7.6 で Turnstile を足すときは、CSP に、その分の許可を足す。
+    **7.6 の例外**: Request の受付を開いているときだけ、`script-src` に `https://challenges.cloudflare.com`、`frame-src` に同じホスト、受付の POST のために `connect-src 'self'` を足す（`default-src 'none'`・`form-action 'none'` はそのまま）。
+    受付を閉じているときは、上の CSP のまま。詳細は「Requests（7.6）」。
 -   **言語。** `Accept-Language` で日本語か英語を選ぶ（`q` の高いほう。どちらも無ければ英語）。切り替えのUIは無い。曲名・アーティスト・タグ・表示名・自己紹介は、利用者が入力したまま。
 -   **内容。** 表示名（見出し）、自己紹介（改行は保つ。リンクにしない）、曲数、検索、タグの絞り込み、曲の一覧。曲は、スナップショットの並び（アプリのアーティスト順）のまま、**連続する同じアーティストを
     1つの見出しにまとめる**（見出しに曲数。離れた同じアーティストは別の見出し）。並び替えのUIは持たない（要件に無い。管理の情報を人に見せる画面に持ち込まない）。
@@ -1724,6 +1725,58 @@ Free の CPU 時間は1リクエスト10ms。「isolate ごとに、たまに上
     長い曲名・多数のタグでの見た目、本番の Metrics（Exceeded CPU Time Limits。Workers Logs が無効でも見られるか）、アプリから Publish したスナップショットの表示と、アプリの Unpublish での 404。
 -   **決めていないこと。** `singfolio.app/`（ルート）は 404 のまま（紹介ページへ移すかは、別に決める）。Google の同意画面のホームページに `singfolio.app` を使うか（ストア掲載の §6）。
     （サイトの `sitemap.xml`・`robots.txt` は置かない。`noindex` のため。）
+
+### Requests（7.6）
+
+視聴者が公開ページで曲を選んで「歌ってほしい」を送り（匿名）、所有者がアプリの中で読む・消す。スキーマは `worker/migrations/0005_requests.sql`、Worker は `worker/src/requests.ts`・`turnstile.ts`、
+公開ページは `publicPage.ts`・`publicPageRender.ts`、アプリは `Services.requests`（`requestService.ts`・`requestRepository.ts`）と `app/requests.tsx`。
+
+**エンドポイント**（本文はJSON。`error` は固定の語彙）
+
+-   `POST /requests`（匿名）: `{"username","songId","nickname"?,"token"}`。201 `{}`。400 `invalid_request`（形・ニックネームの文字・長さ）、403 `verification_failed`（Turnstile が通らない。やり直せる）、
+    404 `not_found`（受付を閉じている・公開中のページが無い）、404 `song_not_found`（公開中の曲に無い）、409 `closed`（受信箱が上限・D1の「公開中」の印が無い）、413、503（検証・R2・D1が使えない。やり直せる）。
+    曲名・アーティスト名は、**公開スナップショットの値を保存する**（視聴者の入力は使わない）。ニックネームは任意で、前後の空白を落とし、30字（文字数）まで、制御文字・向きを強制する文字は断る（黙って直さない）。
+-   `GET /me/requests`（認証）: `{"requests":[{id,songId,title,artist,nickname,createdAt}…]}`（新しい順、最大500件）。Unpublish のあとも読める。
+-   `POST /me/requests/delete`（認証）: `{"id"}`（その1件）か `{"songId"}`（その曲の分）の**どちらか1つ**。200 `{"deleted":<件数>}`。無い・他人の ID は 0件の成功（有無を教えない）。
+
+**受付の順序（変えない）: 形の検査（何にも触れない）→ Turnstile の検証 → 曲IDの確認（R2だけ）→ D1（1文）。** 認証の要らない経路なので、D1に書く前に、費用の小さい順に弾く
+（D1のFreeは書き込み10万行/日。nonce を D1 に書かないのと同じ理由）。Turnstile を R2 の読み取りより先にするのは、検証の通らない呼び出しに、R2 の操作を使わせないため。
+D1 は**1文**（`INSERT … SELECT … FROM profiles WHERE username = ? AND published_at IS NOT NULL AND (SELECT COUNT(*) FROM requests WHERE user_id = …) < 500`）: 件数の確認と挿入を分けない。
+1件の書き込みは2行（表と索引。`WITHOUT ROWID` で、TEXT の主キーの別の索引を作らせない）。公開の可否は、R2 のスナップショットの有無（Unpublish は先に R2 を消す）に加えて、D1 の「公開中」の印も見る。
+
+**レート制限と、書き込み枠の守り方（決定）**: WAF の Rate limiting rules は、Free の1ルールを `/auth/apple/login` が使っている。Workers の Rate Limiting API は、Free で使えるかが資料に無い（再確認しても無かった）ので、
+設定に足さない。**守るのは、Turnstile（ブラウザでの検証が1回要る）と、1アカウントの受信箱の上限（500件）。** 上限は、1人の受信箱があふれるのを防ぐだけで、多数のアカウントに分けた書き込みから
+全体の枠は守れない（そこは Turnstile）。IPアドレスは、使わず、保存せず、Turnstile にも送らない（`remoteip` を付けない）。
+**緊急に受付を止める手順**: `worker/wrangler.jsonc` の `TURNSTILE_SITE_KEY` を空にしてデプロイする（公開ページは受付の操作を出さなくなり、`POST /requests` は 404）。
+D1 の書き込みが日次の上限に近づいたときの見張りは、ダッシュボードの D1 の Metrics（リリース後。WBS 7.7）。
+
+**Turnstile（`worker/src/turnstile.ts`）**: `POST https://challenges.cloudflare.com/turnstile/v0/siteverify`（秘密鍵とトークンだけ。待ちは5秒）。結果は3つ: 通った、視聴者の失敗（トークンが無効・使用済み・期限切れ。403）、
+検証できなかった（通信の失敗・5xx・読めない応答・設定の不備の `invalid-input-secret` など。503。**設定の不備を視聴者の失敗にしない**）。ログに出すのは、許可リストのエラー名だけ（トークン・秘密鍵・応答の本文は出さない）。
+設定は、`TURNSTILE_SITE_KEY`（vars。公開してよい。空なら受付を閉じる）と `TURNSTILE_SECRET_KEY`（secret。`secrets.required`）。**サイトキーに、Cloudflare のテスト用のキー（常に通る）を置かない**
+（`worker/test/config.test.ts` が、空か `0x4…` の形だけを通す）。ウィジェットは、ダッシュボードで、ホスト名 `singfolio.app` で作る（利用者の作業）。
+
+**公開ページ**: 受付を開いているときだけ、曲の行に `data-id`（曲のID）、末尾に `<dialog id="rq">`（サイトキー・ユーザー名・文言は `data-*` 属性）を出す。**スクリプト（`PAGE_SCRIPT`）は定数のまま**
+（値を属性で渡すので、CSP のハッシュが変わらない）。スクリプトが、行ごとの「Request」ボタンを足し（HTMLに出さない。サーバーのCPUを増やさない）、押されたときに、はじめて
+`https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` を読み込み、ウィジェットを描く。トークンは1回きりなので、送ったあと（成功・失敗とも）必ず取り直す。
+`fetch('/requests', {credentials:'omit'})`。ETag の指紋に、受付の開閉（CSP）とサイトキーが入る。`PAGE_TEMPLATE_VERSION` は 2。`showModal` が無いブラウザでは、「Request」ボタンを足さない（検索・一覧は、これまでどおり）。
+受付を閉じているときの HTML・CSP は 7.5 のまま（曲のIDも出さない）。
+
+**アプリ**: Profile の `Requests`（公開プロフィールと同じく、`account.available` が真のビルドだけ。ルートも同じゲート）。画面は曲ごと（件数の多い順、同数なら新しい順）に、ニックネーム（無ければ
+「匿名」）と日時、1件の削除（確認つき）、その曲の分をまとめて削除（確認つき）。**読むのは、画面を開いたときと、引いて更新したときだけ**: 読み取りは認証つきの通信で、`users.last_active_at` が進む
+（24時間に1回。公開していないアカウントの自動削除の基準）ので、Profile の表示・起動時・背景で、件数のために読まない（端末の中だけの利用で時刻を進めない決まりと揃える）。
+失敗は、ErrorBoundary に伝えず、画面の中で出す（通信の失敗は起こりうる）。
+
+**確かめたこと**: Node のテスト（Worker: 受付の順序・上限・閉じる条件・R2/D1の失敗・所有者の読み書き・他人の分に触れないこと・アカウント削除での削除・スキーマ・公開ページの CSP/ETag・ページのスクリプト
+（最小のDOMと模擬のTurnstile）、アプリ: Repository・Service・文言）。ローカルの workerd（`wrangler dev`。Turnstile のテスト用キー）とヘッドレスの Chrome（幅390px）で、本物の Turnstile を通して、
+ボタン → ダイアログ → トークン取得 → 送信 → D1 に1行、までが動き（ライト・ダーク）、CSP の違反・スクリプトの例外が無く、ボタンを押すまで外のホストへの通信が無いこと
+（通信先は `localhost` と `challenges.cloudflare.com` だけ）。アプリの Requests 画面は、iOS Simulator（日本語）で、偽の Service（コミットしない）で表示を確かめた。
+
+**確かめていないこと**（アカウントを出す版のリリース前。WBS 7.7）: 本番の Turnstile ウィジェットと本物の秘密鍵、`singfolio.app` での通し（ホスト名の制限を含む）、Safari・iOS・Android のブラウザ、日本語IMEでの
+ニックネームの入力、スクリーンリーダー、アプリの削除操作（確認ダイアログ・失敗の表示）、Android・実機、本番の D1（`requests` の索引・`meta.changes`）、受付の `POST` の CPU 時間（R2 の読み取りと解析。
+判断(1)の測定対象。WBS 7.7）、Turnstile のウィジェットが出す表示（対話が必要な場合の見た目）。
+
+**利用者の作業（デプロイの前）**: ①Turnstile のウィジェットを作る（ホスト名 `singfolio.app`）、②`wrangler secret put TURNSTILE_SECRET_KEY`、③`wrangler.jsonc` の `TURNSTILE_SITE_KEY` にサイトキーを書く、
+④`wrangler d1 migrations apply DB --remote`（0005）、⑤`npm run deploy`。①〜③が済むまでは、受付は閉じたまま（②が無いと、デプロイは `secrets.required` で止まる）。
 
 ### Cloudflare
 
