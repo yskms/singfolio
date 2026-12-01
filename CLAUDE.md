@@ -74,7 +74,8 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     （下の「アカウント（アプリ側）」）。**公開中の `docs/privacy-policy.md` は、アカウントを出す版が出るまで書き換えない**
     （main に push した時点で GitHub Pages に出る。出すと、アプリが持たない機能の説明が公開される）。アカウントを出す版のポリシーは
     `docs/singfolio-privacy-policy-next.md`（`singfolio-*.md` なので公開されない）に下書きがあり、アカウントを出す版のリリース手順（7.3.13 の確認用ビルドはリリースしない）で
-    `privacy-policy.md` に反映する。ストアの申告の下書きは `docs/singfolio-store-listing.md` §6。
+    `privacy-policy.md` に反映する。利用規約の下書きは `docs/singfolio-terms-next.md`（同じ扱い。アカウントを出す版まで `docs/terms.md` を置かない）。
+    ストアの申告の下書きは `docs/singfolio-store-listing.md` §6。
 -   v1.0で実装しない設定項目（Dataなど）は画面に表示しない。
 
 ### 公開機能のバックエンド
