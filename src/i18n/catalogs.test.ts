@@ -22,6 +22,7 @@ import {
   errorScreenContent,
   needsProfileReload,
   publicProfileErrorMessageKey,
+  requestErrorMessageKey,
   type AccountAction,
   type PublicProfileAction,
   type MessageKey,
@@ -348,5 +349,43 @@ describe('publicProfileErrorMessageKey', () => {
     // 非公開に戻っていたときの「もう一度公開」も、公開の確認と同じことを伝える（公開される、秘密の項目は公開しない）
     assert.match(en['publicProfile.republishMessage'], /Anyone can see/);
     assert.match(en['publicProfile.republishMessage'], /never shared/);
+  });
+});
+
+describe('requestErrorMessageKey（Requests の読み取り・削除の失敗）', () => {
+  it('通信・認証の失敗は、アカウント・Public Profile と同じ文言。どの失敗でも、英語・日本語の文言があるキーに決まる', () => {
+    const codes: AuthErrorCode[] = [
+      'cancelled',
+      'network',
+      'unavailable',
+      'unauthorized',
+      'invalid-request',
+      'invalid-response',
+      'provider-unavailable',
+      'provider-failed',
+      'timeout',
+      'already-signed-in',
+      'not-signed-in',
+      'reauth-failed',
+      'account-mismatch',
+      'storage-failed',
+      'delete-unconfirmed',
+      'unexpected',
+    ];
+    for (const error of [...codes.map((code) => new AuthError(code)), new Error('boom'), undefined]) {
+      const key = requestErrorMessageKey(error);
+      for (const language of LANGUAGES) assert.ok(key in catalogs[language], String(key));
+    }
+    assert.equal(requestErrorMessageKey(new AuthError('network')), 'account.error.network');
+    assert.equal(requestErrorMessageKey(new AuthError('unavailable')), 'account.error.unavailable');
+    assert.equal(requestErrorMessageKey(new AuthError('unauthorized')), 'account.error.signedOut');
+    assert.equal(requestErrorMessageKey(new AuthError('not-signed-in')), 'account.error.signedOut');
+  });
+
+  it('読めない応答・アプリの不具合・想定外は、汎用の文言', () => {
+    assert.equal(requestErrorMessageKey(new AuthError('invalid-response')), 'error.unexpected');
+    assert.equal(requestErrorMessageKey(new AuthError('unexpected')), 'error.unexpected');
+    assert.equal(requestErrorMessageKey(new Error('boom')), 'error.unexpected');
+    assert.equal(requestErrorMessageKey(undefined), 'error.unexpected');
   });
 });

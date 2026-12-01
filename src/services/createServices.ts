@@ -5,6 +5,7 @@ import { createAuthRepository, type AuthFetchLike } from '../repositories/authRe
 import { createPublicTagRepository } from '../repositories/publicTagRepository.ts';
 import { createPublishRepository } from '../repositories/publishRepository.ts';
 import { createPublishStateRepository } from '../repositories/publishStateRepository.ts';
+import { createRequestRepository } from '../repositories/requestRepository.ts';
 import type { RepositoryEnv } from '../repositories/env.ts';
 import { createSessionRepository, type SecureStorage } from '../repositories/sessionRepository.ts';
 import { createSettingsRepository } from '../repositories/settingsRepository.ts';
@@ -23,6 +24,7 @@ import {
 import { createArtistService, type ArtistService } from './artistService.ts';
 import { createAutoPublishService, type AutoPublishService, type AutoPublishTimers } from './autoPublishService.ts';
 import { createPublishService, type PublishService } from './publishService.ts';
+import { createRequestService, type RequestService } from './requestService.ts';
 import { createSettingsService, type SettingsService } from './settingsService.ts';
 import { createShowService, type ShowService } from './showService.ts';
 import { createSongService, type SongService } from './songService.ts';
@@ -50,6 +52,11 @@ export interface Services {
    * 偽のビルドでは、画面が入口ごと出さない）。画面が呼ぶまで、何も送らない
    */
   publish: PublishService;
+  /**
+   * Requests（視聴者が公開ページから送った「この曲を歌ってほしい」を、所有者が読む・消す。7.6）。サインインしていなければ、どの操作も `not-signed-in`。
+   * 読む操作は認証つきの通信で、サーバーの「最後に使った時刻」を進める。画面を開いたときと、利用者が読み直したときだけ呼ぶ
+   */
+  requests: RequestService;
   /**
    * Auto Publish（公開中のページへ、曲の変更を、待ってまとめて自動で送る。7.4.9b）。設定（既定はオフ）・状態・購読。`auth` を注入しないビルドでは、
    * 何も監視せず、何も送らない（`start`・`flush` も、呼ばれない）。
@@ -148,6 +155,11 @@ export function createServices(
     tags: tagRepository,
     settings: settingsRepository,
   });
+  const requests = createRequestService({
+    access,
+    // `auth` を注入しないビルドでは、`access` が `not-signed-in` で断るので、この `fetch` は呼ばれない。
+    requests: createRequestRepository(auth ? auth.fetch : noFetch, { origin: auth?.origin }),
+  });
   const autoPublish = createAutoPublishService({
     settings,
     publish,
@@ -171,6 +183,7 @@ export function createServices(
     }),
     account,
     publish,
+    requests,
     autoPublish,
   };
 }

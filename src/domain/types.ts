@@ -60,6 +60,31 @@ export interface PublicProfile {
 }
 
 /**
+ * 視聴者が公開ページから送った Request 1件（7.6）。受け取った時点の曲名・アーティスト名を持つ（あとの Publish で曲が変わっても読める）。
+ * 視聴者は匿名で、`nickname` は視聴者が任意で入れた文字列（無ければ空）。所有者のこの画面にだけ出し、公開ページには出さない。
+ */
+export interface ViewerRequest {
+  id: string;
+  /** 公開スナップショットにあった曲の ID（Local Song と同じ ID。端末の曲が消えていても、Request は残る） */
+  songId: string;
+  title: string;
+  artist: string;
+  nickname: string;
+  /** 受け取った時刻（Unixエポックのミリ秒） */
+  createdAt: number;
+}
+
+/** 曲ごとにまとめた Request。Requests 画面の1行。 */
+export interface RequestedSong {
+  songId: string;
+  /** 最後に受け取った Request の曲名・アーティスト名 */
+  title: string;
+  artist: string;
+  /** 新しい順 */
+  requests: ViewerRequest[];
+}
+
+/**
  * 最後に Publish したあとの、公開する曲の変更の数（「N unpublished changes」。7.4.9a）。曲ごとに1つと数える
  * （曲名・アーティスト・公開タグのどれが変わっても、その曲は1つ）。並びの変化と、Display Name・Bio の下書きは数えない。
  */

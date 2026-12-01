@@ -75,6 +75,13 @@ export default function ProfileScreen() {
         // 公開プロフィールの設定。連打で重ねて開かない（`app/_layout.tsx` の `dangerouslySingular`）。
         <ActionButton label={t('profile.publicProfile')} onPress={() => router.push('/public-profile')} />
       )}
+
+      {publicProfileAvailable && (
+        // Requests（公開ページを見た人が送った「この曲を歌ってほしい」）。Public Profile と同じく、アカウントが使えるビルドだけ。
+        // **ここでは件数を読まない**（読むのは認証つきの通信で、Profile を開くたびに送ると、端末の中だけの利用で「最後に使った時刻」を進めてしまう。
+        // Requests の画面を開いたときだけ読む）。連打で重ねて開かない（`app/_layout.tsx` の `dangerouslySingular`）。
+        <ActionButton label={t('profile.requests')} onPress={() => router.push('/requests')} />
+      )}
     </ScrollView>
   );
 }

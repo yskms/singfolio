@@ -74,6 +74,8 @@ export const en = {
   'profile.showMySongsHint': 'Opens Show Mode',
   // Public Profile（公開機能。アカウントが使えるビルドだけ出す入口）。画面の名前と同じ。
   'profile.publicProfile': 'Public Profile',
+  // Requests（視聴者が公開ページから送った「この曲を歌ってほしい」。Public Profile と同じく、アカウントが使えるビルドだけ出す入口）。
+  'profile.requests': 'Requests',
 
   // Settings の項目（ui/SettingsSection.tsx）。Language の English / 日本語 は、その言語自身の
   // 名前で出すので、文言ではなく `languageNames`（src/i18n）。System だけは、表示中の言語の文言。
@@ -370,6 +372,25 @@ export const en = {
   'publicTags.empty.title': 'No tags yet',
   'publicTags.empty.message': 'Add tags to your songs, then choose here which ones to show.',
   'publicTags.saveFailedTitle': 'Couldn’t save',
+
+  // Requests（app/requests.tsx。視聴者が公開ページから送った「この曲を歌ってほしい」を、所有者が読む・消す）。
+  'requests.title': 'Requests',
+  'requests.intro': 'Songs that people asked you to sing from your public page. Only you can see this.',
+  'requests.requestCount': { one: '{count} request', other: '{count} requests' },
+  'requests.anonymous': 'Anonymous',
+  'requests.delete': 'Delete',
+  // 読み上げ用。どの Request を消すボタンかを伝える。
+  'requests.deleteLabel': 'Delete request from {name}, {title}',
+  'requests.clearSong': 'Delete all for this song',
+  'requests.clearSongLabel': 'Delete all requests for {title}',
+  'requests.deleteTitle': 'Delete this request?',
+  'requests.deleteMessage': 'It will be removed from your Requests. This can’t be undone.',
+  'requests.clearTitle': 'Delete all requests for this song?',
+  'requests.clearMessage': 'All requests for “{title}” will be removed. This can’t be undone.',
+  'requests.empty.title': 'No requests yet',
+  'requests.empty.message': 'When someone requests a song from your public page, it will show up here.',
+  'requests.deleteFailedTitle': 'Couldn’t delete',
+  'requests.retry': 'Try again',
 
   // ServiceErrorCode → 文言の対応は errors.ts。
   'error.titleRequired': 'Enter a title.',

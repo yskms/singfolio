@@ -14,6 +14,8 @@ export {
   publicProfileErrorMessageKey,
   type PublicProfileAction,
   type PublicProfileErrorMessageKey,
+  requestErrorMessageKey,
+  type RequestErrorMessageKey,
 } from './publishErrors.ts';
 export {
   errorMessageKey,

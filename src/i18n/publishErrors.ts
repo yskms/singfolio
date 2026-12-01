@@ -66,3 +66,30 @@ export function needsProfileReload(error: unknown): boolean {
   if (error instanceof AuthError) return error.code === 'unauthorized' || error.code === 'not-signed-in';
   return false;
 }
+
+/** Requests 画面の失敗の文言のキー。値（`{name}`）の要らない文言だけなので、`t(key)` とそのまま呼べる。 */
+export type RequestErrorMessageKey = Extract<
+  MessageKey,
+  'account.error.network' | 'account.error.unavailable' | 'account.error.signedOut' | 'error.unexpected'
+>;
+
+/**
+ * Requests（読む・消す）の失敗に対応する文言のキー。通信・認証の失敗（`AuthError`）は、アカウント・Public Profile と同じ文言。
+ * サインインが外れた（401・`not-signed-in`）ときは、端末のセッションは捨てられている。それ以外（読めない応答・アプリ側の不具合）は汎用の文言。
+ */
+export function requestErrorMessageKey(error: unknown): RequestErrorMessageKey {
+  if (error instanceof AuthError) {
+    switch (error.code) {
+      case 'network':
+        return 'account.error.network';
+      case 'unavailable':
+        return 'account.error.unavailable';
+      case 'unauthorized':
+      case 'not-signed-in':
+        return 'account.error.signedOut';
+      default:
+        return 'error.unexpected';
+    }
+  }
+  return 'error.unexpected';
+}
