@@ -271,6 +271,10 @@ export const ja: Record<MessageKey, Message> = {
   'publicProfile.republishTitle': 'もう一度公開しますか？',
   'publicProfile.republishMessage':
     'この画面を開いたあとに、このプロフィールは非公開になりました。続けると、この端末の表示名・自己紹介・歌える曲・公開タグで、もう一度公開します。{address} で、誰でも見られるようになります。キー・プライベートメモ・ステータスは公開されません。',
+  'publicProfile.noChangesTitle': '公開する変更はありません',
+  'publicProfile.noChangesMessage':
+    '公開ページは、この端末の内容とすでに同じです。もう一度公開しても、ページは変わらず、ほかの端末の自動での公開が止まることがあります。',
+  'publicProfile.noChangesAction': 'それでも公開',
   'publicProfile.openPage': 'ページを開く',
   'publicProfile.shareLink': 'リンクを共有',
   'publicProfile.unpublish': '公開をやめる',

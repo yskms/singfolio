@@ -431,10 +431,20 @@ export function PublicProfileSection() {
       }
     });
 
-  const startPublish = (profile: PublicProfile) => {
+  const startPublish = (profile: PublicProfile, changes: UnpublishedChanges | null) => {
     if (busyRef.current) return;
     // 公開中の更新（Publish Now）は、確認なしで送る。最初の公開と、非公開にしたあとの公開は、人に見える状態になるので、確認する。
     if (profile.published) {
+      // **画面が「変更なし」と出していて、Display Name・Bio も変えていないときは、確認する**（7.7）。送ると、内容が同じでも版が +1 になり、
+      // 別の端末の Auto Publish が、版の食い違いで止まる。送らずに断る形にはしない: 並びだけの変化（アーティストの読みを直したときなど。
+      // 「N unpublished changes」は並びを数えない）は、Publish Now でしか公開ページに届かない。
+      if (changes !== null && changes.total === 0 && !isDirty) {
+        Alert.alert(t('publicProfile.noChangesTitle'), t('publicProfile.noChangesMessage'), [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('publicProfile.noChangesAction'), onPress: () => publishNow() },
+        ]);
+        return;
+      }
       publishNow();
       return;
     }
@@ -685,7 +695,7 @@ export function PublicProfileSection() {
             label={t('publicProfile.publish')}
             // Display Name が空・曲が多すぎるときは、送っても断られる（通信の前に Service が断る）。
             disabled={disabled || displayName.trim() === '' || tooManySongs}
-            onPress={() => startPublish(profile)}
+            onPress={() => startPublish(profile, changes)}
           />
 
           {profile.published && (

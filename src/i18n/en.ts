@@ -328,6 +328,11 @@ export const en = {
   'publicProfile.republishTitle': 'Publish again?',
   'publicProfile.republishMessage':
     'This profile was unpublished since you opened this screen. Continue to publish it again with this device’s Display Name, Bio, Ready songs, and public tags. Anyone can see them at {address}. My Key, Private Note, and status are never shared.',
+  // 公開中で、曲にも Display Name・Bio にも変更が無いとき（7.7）。送ると、内容が同じでも、別の端末の自動の公開が止まることがある。
+  'publicProfile.noChangesTitle': 'Nothing to publish',
+  'publicProfile.noChangesMessage':
+    'Your public page already matches this device. Publishing again changes nothing on the page, and may pause automatic publishing on your other devices.',
+  'publicProfile.noChangesAction': 'Publish Anyway',
   'publicProfile.openPage': 'Open Page',
   'publicProfile.shareLink': 'Share Link',
   'publicProfile.unpublish': 'Unpublish Profile',
