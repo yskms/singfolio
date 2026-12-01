@@ -153,6 +153,7 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     D1 の版だけが +1 になり、R2 が前のままになる。`worker/test/publish.test.ts` が固定している）。予約のあとの `try` の中へ戻して「簡略化」しない。
 -   公開ページ（`worker/src/publicPage.ts`・`publicPageRender.ts`。7.5）。詳細は docs §8「公開ページ（7.5）」。**R2だけを読み、D1に触れない。**
     **共有キャッシュに載せず、`max-age` を付けない**（`private, no-cache` と ETag。Unpublish・削除が、次のリクエストから効く。「負荷を減らすために」足さない）。
+    **`no-transform` を足さない**（解析ビーコンの挿入は止まるが、Cloudflare の圧縮も止まり、1000曲のページの転送量が約14KB → 約227KBになる。本番で実測。docs §8「Requests（7.6）」）。
     ETag には、CSS・スクリプト・CSP の指紋が自動で入る（外さない。304 のヘッダーはブラウザの保存済みの応答に反映されるので、指紋が無いと、CSS・スクリプトを変えたとき、
     古い HTML のインラインの style・script が新しい CSP で止まる。Chrome で確認）。HTML の構造・文言を変えたら、`PAGE_TEMPLATE_VERSION` を上げる（上げないと、304 で古いページが残る）。
     HEAD は GET と同じ道（ステータス・ヘッダー）を通り、本文だけ返さない。

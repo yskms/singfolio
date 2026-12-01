@@ -447,9 +447,10 @@ v1.0より後（公開機能・Requests）の実装順序は、
         （`singfolio-privacy-policy-next.md` を `privacy-policy.md` に。`singfolio-store-listing.md` §6）。
     -   リリースの手順: `ACCOUNT_ENABLED`（`src/services/index.ts`）と `eas.json` の `account-test` を外す。7.3.13 の確認用ビルドはリリースしない（CLAUDE.md「アカウント（アプリ側）」）。
     -   Requests のアプリの画面・公開ページの、Android・実機・Safari・iOS・スクリーンリーダーでの確認（7.6.6 の本番での通しは、利用者の端末のブラウザで済んだ）。
-    -   **Cloudflare の Web Analytics の自動挿入**: 本番のページに、Cloudflare が `static.cloudflareinsights.com/beacon.min.js` を自動で足している（コードではない）。CSP が止めるので動かず、
-        通信もしない（コンソールにエラーが出るだけ）。**CSP で止めたままにすると決めた**（ダッシュボードに無効にする操作が見つからない。§8「Requests（7.6）」）。リリース前にやるのは、
-        公開ページの `Cache-Control` に `no-transform` を足して、挿入が止まるかを本番で試すことだけ（効かなければ、そのまま）。
+    -   [x] **Cloudflare の Web Analytics の自動挿入**: 本番のページに、Cloudflare が `static.cloudflareinsights.com/beacon.min.js` を自動で足している（コードではない）。CSP が止めるので動かず、
+        通信もしない（コンソールにエラーが出るだけ）。**CSP で止めたままにすると決めた**（ダッシュボードに無効にする操作が見つからない。§8「Requests（7.6）」）。
+        公開ページの `Cache-Control` に `no-transform` を足す手は、本番で試した（2026-12-01）: ビーコンは止まるが、圧縮も止まり、1000曲のページの転送量が約14KB → 約227KBになるので、**採用しない**
+        （元のコードに戻し、仮のスナップショットは削除した。§8「Requests（7.6）」）
     -   ポリシー・ストアの申告の Requests の記述が、実際の動き・Cloudflare の説明と合っているか（`singfolio-privacy-policy-next.md` 先頭の注意）。
     -   7.3.13 の「アカウントを出す版のリリース前に見る」と、7.4.11 の「アカウントを出す版のリリース前に、Android・実機で見る」（Android は実機で。Google のサインインは Play 署名のビルドが要る）。
     -   **判断（7.4.11 の所見。§8「7.4.11 の本番での確認の結果」）**: (1) Publish・公開ページ・Request の受付の CPU 時間（保つ・下げる・有料プラン）。**基準は、3つ共通で、打ち切りが起きるかどうかの1点（案）**: **しばらく放置したあとの1回目から、続けて20回程度**、
