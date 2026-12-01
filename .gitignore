@@ -62,3 +62,6 @@ yarn-error.*
 
 # Python
 __pycache__/
+
+# Claude Code の個人用の設定（コミットしない）
+.claude/settings.local.json
