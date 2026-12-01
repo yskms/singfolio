@@ -146,6 +146,7 @@ legend{margin:0 0 6px;padding:0;font-size:.875rem;font-weight:700}
 .op .em,.op .sw{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:1.5rem;line-height:1}
 .op .sw{min-height:36px}
 .op input:checked+span{border-color:var(--purple);box-shadow:0 0 0 2px var(--purple)}
+.op input:checked+.em{background-color:var(--sel)}
 .op input:focus-visible+span{outline:3px solid var(--purple);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hint{margin:0 0 12px;color:var(--muted);font-size:.8125rem}
