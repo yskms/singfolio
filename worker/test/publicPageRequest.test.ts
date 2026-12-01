@@ -104,15 +104,30 @@ const T0 = 1_800_000_000_000;
 /** localStorage の模擬。`broken` は、ブラウザが保存を許さない（読み書きとも例外）状態。 */
 function makeStorage(broken = false) {
   const data = new Map<string, string>();
+  const check = () => {
+    if (broken) throw new Error('blocked');
+  };
   return {
     data,
+    get length() {
+      check();
+      return data.size;
+    },
+    key: (index: number) => {
+      check();
+      return [...data.keys()][index] ?? null;
+    },
     getItem: (key: string) => {
-      if (broken) throw new Error('blocked');
+      check();
       return data.get(key) ?? null;
     },
     setItem: (key: string, value: string) => {
-      if (broken) throw new Error('blocked');
+      check();
       data.set(key, value);
+    },
+    removeItem: (key: string) => {
+      check();
+      data.delete(key);
     },
   };
 }
@@ -493,6 +508,72 @@ describe('公開ページのスクリプト（Request の受付）', () => {
       assert.deepEqual(JSON.parse(p.storage.data.get('sfrq:yu_sings') as string), { [ID_1]: T0 });
       assert.equal(p.msg.textContent, '', '開いた曲のダイアログに、前の結果を出さない');
       assert.equal(p.song.textContent, 'さくら / Zed');
+    });
+
+    it('送っている間は、その曲のボタンを押せなくする。閉じて開き直しても、二重には送れない。応答のあとは、成功なら「Requested」、失敗なら押せる', async () => {
+      for (const [status, disabledAfter] of [[201, true], [503, false]] as const) {
+        const p = loadPage({ responses: [status] });
+        p.buttons()[0]!.fire('click');
+        p.loadTurnstile();
+        p.turnstile.renders[0]!.callback('token-1');
+        p.send.fire('click'); // 送信中
+        assert.equal(p.buttons()[0]!.disabled, true, '送信中は押せない');
+        assert.equal(p.buttons()[1]!.disabled, false);
+        p.close.fire('click');
+        const opened = p.dlg.modalOpened;
+        p.buttons()[0]!.fire('click'); // 応答の前に、同じ曲を開き直そうとする
+        assert.equal(p.dlg.modalOpened, opened, '送信中の曲は、開かない');
+        assert.equal(p.turnstile.resets, 0, 'トークンを取り直さない（二重に送れない）');
+        await p.flush();
+        assert.equal(p.fetchCalls.length, 1, String(status));
+        assert.equal(p.buttons()[0]!.disabled, disabledAfter, String(status));
+      }
+    });
+
+    it('開かない場合（押せない曲）は、開いている曲の状態を書き換えない', async () => {
+      const p = loadPage({ responses: [201] });
+      await sendFirst(p);
+      p.buttons()[1]!.fire('click'); // さくら を開いている
+      p.buttons()[0]!.fire('click'); // 送った曲（押せない）を押そうとする
+      p.loadTurnstile();
+      p.turnstile.renders[0]!.callback('token-2');
+      p.send.fire('click');
+      await p.flush();
+      assert.equal(JSON.parse(p.fetchCalls[1]!.init.body).songId, ID_2, '開いている曲のまま');
+    });
+
+    describe('24時間たった記録は、ブラウザからも消す（読み込み時に、sfrq: のキーをすべて掃除）', () => {
+      const entries = (storage: ReturnType<typeof makeStorage>) =>
+        Object.fromEntries([...storage.data.entries()].map(([key, value]) => [key, value]));
+
+      it('期限切れだけを落として書き戻す。残りがなければ、キーごと消す。ほかのキー（sfrq: でないもの）には触れない', () => {
+        const storage = makeStorage();
+        storage.data.set('sfrq:yu_sings', JSON.stringify({ [ID_1]: T0 - DAY - 1, [ID_2]: T0 - 1000 }));
+        storage.data.set('sfrq:someone_else', JSON.stringify({ [ID_1]: T0 - DAY }));
+        storage.data.set('sfrq:only_valid', JSON.stringify({ [ID_1]: T0 - 5 }));
+        storage.data.set('sfrq:broken', 'not json');
+        storage.data.set('unrelated', 'keep');
+        const p = loadPage({ storage });
+        assert.deepEqual(entries(storage), {
+          'sfrq:yu_sings': JSON.stringify({ [ID_2]: T0 - 1000 }),
+          'sfrq:only_valid': JSON.stringify({ [ID_1]: T0 - 5 }),
+          unrelated: 'keep',
+        });
+        assert.deepEqual(p.buttons().map((b) => b.disabled), [false, true]);
+      });
+
+      it('送れた直後は、ほかの持ち主の有効な記録を残したまま、この持ち主の分を足す', async () => {
+        const storage = makeStorage();
+        storage.data.set('sfrq:someone_else', JSON.stringify({ [ID_2]: T0 - 5 }));
+        const p = loadPage({ storage, responses: [201] });
+        await sendFirst(p);
+        assert.deepEqual(JSON.parse(storage.data.get('sfrq:someone_else') as string), { [ID_2]: T0 - 5 });
+        assert.deepEqual(JSON.parse(storage.data.get('sfrq:yu_sings') as string), { [ID_1]: T0 });
+      });
+
+      it('保存が許されないブラウザでは、掃除も例外にしない', () => {
+        assert.doesNotThrow(() => loadPage({ storage: makeStorage(true) }));
+      });
     });
   });
 });

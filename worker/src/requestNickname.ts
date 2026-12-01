@@ -6,7 +6,8 @@
 // 文字数の CHECK（30字以内）には、いちばん長い組（`butterfly:orange`）でも収まる。
 //
 // **この表は、アプリ（`src/domain/requestNickname.ts`）にも、同じ ID・絵文字・色で別に持つ**（コードは共有しない）。
-// `src/domain/requestNickname.test.ts` が、一致を確かめる。足す・直すときは、両方と、公開ページの文言（英語・日本語）を直す。
+// `src/domain/requestNickname.test.ts` が、一致と、アプリの文言（`requests.animal.*`・`requests.color.*`）の過不足を確かめる。
+// 足す・直すときは、この表・アプリの表・アプリの文言（`en.ts`・`ja.ts`）の3か所を直す。公開ページの名前は、この表（`en`・`ja`）から描画する（別に持たない）。
 // 絵文字は、1つのコードポイントで、Emoji 5.0（2017）までのもの（古い OS でも出る。異体字セレクタも要らない）。
 // 誤解を招きやすい動物（豚・猿・蛇など）は入れない。
 
@@ -55,12 +56,12 @@ export const REQUEST_ANIMALS: readonly RequestAnimal[] = [
 export const REQUEST_COLORS: readonly RequestColor[] = [
   { id: 'red', hex: '#F87171', en: 'Red', ja: '赤' },
   { id: 'orange', hex: '#FB923C', en: 'Orange', ja: 'オレンジ' },
-  { id: 'yellow', hex: '#FACC15', en: 'Yellow', ja: '黄' },
+  { id: 'yellow', hex: '#FACC15', en: 'Yellow', ja: '黄色' },
   { id: 'green', hex: '#4ADE80', en: 'Green', ja: '緑' },
   { id: 'blue', hex: '#60A5FA', en: 'Blue', ja: '青' },
   { id: 'purple', hex: '#A78BFA', en: 'Purple', ja: '紫' },
   { id: 'pink', hex: '#F472B6', en: 'Pink', ja: 'ピンク' },
-  { id: 'brown', hex: '#B08968', en: 'Brown', ja: '茶' },
+  { id: 'brown', hex: '#B08968', en: 'Brown', ja: '茶色' },
 ];
 
 const ANIMAL_IDS: ReadonlySet<string> = new Set(REQUEST_ANIMALS.map((animal) => animal.id));
