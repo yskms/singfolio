@@ -49,7 +49,7 @@
     // （公開ページは受付の操作を出さず、POST /requests は 404）。ダッシュボードで Turnstile のウィジェットを作り（ホスト名は
     // singfolio.app）、そのサイトキーをここに書いてデプロイする。緊急に止めるときも、ここを空にしてデプロイする。
     // 対の秘密鍵は、TURNSTILE_SECRET_KEY（secret）。テスト用のキー（常に通る）を、本番に置かない。
-    "TURNSTILE_SITE_KEY": ""
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGamXyD9ARW0ABUZ"
   },
 
   // `database_id` は本番のD1のID（秘密ではない）。ローカルの開発・テストでは使われない。

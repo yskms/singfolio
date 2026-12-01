@@ -204,7 +204,7 @@ describe('Requests', () => {
       assert.deepEqual(verifyCalls, []);
       assert.deepEqual(await rows(userId), []);
       assert.equal(requestsSiteKey(env), 'site-key');
-      assert.equal(requestsSiteKey({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: 'x' } as Env), null);
+      assert.equal(requestsSiteKey({ TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: 'x' } as unknown as Env), null);
     });
 
     it('Turnstile を通らなければ 403（やり直せる）。検証が使えなければ 503。どちらも、R2 にも D1 にも触れない', async () => {
@@ -318,7 +318,7 @@ describe('Requests', () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(valid('req_user_0')),
         }),
-        { ...env, TURNSTILE_SITE_KEY: '' } as Env,
+        { ...env, TURNSTILE_SITE_KEY: '' } as unknown as Env,
       );
       assert.equal(response.status, 404);
     });
