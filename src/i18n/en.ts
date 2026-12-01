@@ -309,7 +309,7 @@ export const en = {
   'publicProfile.auto.stoppedConflict':
     'Paused: your public page has changed since this device last published. Use Publish Now to replace it.',
   'publicProfile.auto.stoppedTooMany': 'Paused: you have more than {limit} Ready songs.',
-  'publicProfile.auto.stoppedOther': 'Paused: couldn’t publish automatically. Use Publish Now to see why.',
+  'publicProfile.auto.stoppedOther': 'Paused: couldn’t publish automatically. Try Publish Now.',
   'publicProfile.tooManySongs':
     'You have {count} Ready songs, but a public profile can show up to {limit}. Move some to Practice or Want to publish.',
   'publicProfile.publish': 'Publish Now',

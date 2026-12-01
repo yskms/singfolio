@@ -254,7 +254,7 @@ export const ja: Record<MessageKey, Message> = {
   'publicProfile.auto.stoppedConflict':
     '停止中: この端末が最後に公開したあとに、公開ページが変わりました。「今すぐ公開」で置き換えられます。',
   'publicProfile.auto.stoppedTooMany': '停止中: 歌える曲が{limit}曲を超えています。',
-  'publicProfile.auto.stoppedOther': '停止中: 自動で公開できませんでした。「今すぐ公開」で理由を確かめてください。',
+  'publicProfile.auto.stoppedOther': '停止中: 自動で公開できませんでした。「今すぐ公開」を試してください。',
   'publicProfile.tooManySongs':
     '歌える曲が{count}曲あります。公開プロフィールに載せられるのは{limit}曲までです。一部を練習中か歌いたいに移すと公開できます。',
   'publicProfile.publish': '今すぐ公開',
