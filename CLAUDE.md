@@ -158,6 +158,8 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     HEAD は GET と同じ道（ステータス・ヘッダー）を通り、本文だけ返さない。
     CSP は**内容のハッシュ方式**。`'unsafe-inline'` も、リクエストごとの nonce も使わない（304 のヘッダーがブラウザの保存済みの応答に反映され、HTML の nonce とずれて、
     スクリプトが止まる）。外へ何も読みに行かず（フォント・解析・外部の画像を足さない。**例外は、Request の受付を開いているときの Turnstile だけ**で、視聴者が「Request」を押したときにはじめて読み込む。下の「Requests」）、Cookie も付けない。**利用者の値は、すべて `escapeHtml` を通す**（曲名・タグ・表示名・自己紹介は任意の文字列）。
+    **Cloudflare が自動で足す Web Analytics のビーコン（`static.cloudflareinsights.com`）は、CSP の `script-src` で止めたままにする。** コンソールの CSP 違反を消すために許可を足さない
+    （足すと動き出し、「外へ何も読みに行かない・解析を使わない」に反する。ダッシュボードに無効にする操作が見つからなかった。docs §8「Requests（7.6）」）。
     存在しない・未公開・取り下げは、同じ 404（公開の有無を区別しない）。`noindex` で、`robots.txt` では塞がない（塞ぐと `noindex` が読まれない）。
     曲のID（`data-id`）は、**Request の受付を開いているときだけ** HTML に出す（閉じているときは 7.5 のまま）。
 -   Requests（7.6。`worker/src/requests.ts`・`turnstile.ts`、migration 0005）。詳細は docs §8「Requests（7.6）」。**視聴者の受付（`POST /requests`。匿名）の順序は変えない: 形の検査 → Turnstile の検証 → 曲IDの確認（R2だけ）→ D1（1文）。**
