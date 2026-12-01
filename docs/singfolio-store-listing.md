@@ -450,5 +450,7 @@ Optionally, a signed-in user can publish a public profile (Profile tab > Public 
     Apple の説明に沿う。ラベルは大きくなる）、(C) iOS の Google サインインを外し、iOS は Apple のみにする（Apple のサインインを出していれば、4.8 の求めは満たす。
     Android は Apple と Google のまま）。判断の前に、Apple の「App プライバシーの詳細」の、サードパーティのパートナーのデータについての説明を、提出の画面で読み直す。
     (A) は、読みが分かれうるので、根拠を確かめずに採らない。
+    **決定（2026-12-01）: (C) は採らない。iOS でも Google サインインを付ける方針は変えない**（外して入れ直すと、手間と App プライバシーの回答が二重になる）。**(A) か (B) かは、
+    同じ SDK を使う別アプリを先に審査に出して、その結果を見てから決める**（指摘されたら (B) へ足す。回答は、新しい版を出さずに直せる、と読んでいる。現行の画面で確かめる）。
 -   Android は、Play services の `Credential Manager`・`googleid` を使う。データ セーフティで、これらが収集するデータをどう扱うかは、Google の説明
     （Play services のデータの開示）を、提出のときに読み直して決める。
