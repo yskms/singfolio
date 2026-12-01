@@ -163,7 +163,7 @@ const PAGE_CACHE_CONTROL = 'private, no-cache';
 // ETag は、スナップショット（R2のetag）・言語・ページの作り（テンプレートの版）・CSS/スクリプト/CSP の指紋で決まる。
 // CSS・スクリプト・CSP の変更は指紋が拾うので、版は要らない。**HTML の構造・文言を変えたら、版を上げる**
 // （上げないと、ブラウザが 304 で古い作りのページを使い続ける。古いだけで、動きは壊れない）。
-export const PAGE_TEMPLATE_VERSION = 2;
+export const PAGE_TEMPLATE_VERSION = 3;
 
 function matchesEtag(header: string | null, etag: string): boolean {
   if (header === null) return false;

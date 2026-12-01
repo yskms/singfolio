@@ -11,6 +11,7 @@
 // - JavaScript が無くても、曲の一覧は読める（検索とタグの絞り込みは、あれば使える）。
 
 import { FAVICON_DATA_URI } from './publicPageIcon.ts';
+import { REQUEST_ANIMALS, REQUEST_COLORS } from './requestNickname.ts';
 import { SNAPSHOT_SCHEMA, type PublishedSong, type Snapshot } from './snapshot.ts';
 
 export type PageLanguage = 'en' | 'ja';
@@ -45,8 +46,11 @@ const MESSAGES = {
     songs: (count: number) => (count === 1 ? '1 song' : `${count} songs`),
     request: 'Request',
     requestTitle: 'Request this song',
-    nickname: 'Nickname (optional)',
-    nicknameHint: 'Only the owner can see this.',
+    pickAnimal: 'Icon (optional)',
+    pickColor: 'Color (optional)',
+    pickHint: 'Only the owner can see this.',
+    pickClear: 'Clear',
+    requested: 'Requested',
     send: 'Send request',
     close: 'Close',
     requestSent: 'Request sent. Thank you!',
@@ -69,8 +73,11 @@ const MESSAGES = {
     songs: (count: number) => `${count}曲`,
     request: 'リクエスト',
     requestTitle: 'この曲をリクエスト',
-    nickname: 'ニックネーム（任意）',
-    nicknameHint: '持ち主だけが見られます。',
+    pickAnimal: 'アイコン（任意）',
+    pickColor: '色（任意）',
+    pickHint: '持ち主だけが見られます。',
+    pickClear: '選択を外す',
+    requested: 'リクエスト済み',
     send: '送信',
     close: '閉じる',
     requestSent: 'リクエストを送りました。ありがとうございます！',
@@ -117,20 +124,33 @@ h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;marg
 .n{flex:none;color:var(--muted);font-size:.875rem;font-weight:400}
 ul{margin:0;padding:0;list-style:none}
 li{position:relative;padding:8px 0;border-bottom:1px solid var(--border)}
-li[data-id]{padding-right:7rem}
+li[data-id]{padding-right:8.5rem}
 .t{display:block;overflow-wrap:anywhere}
 .g{display:block;color:var(--muted);font-size:.8125rem;line-height:1.4;overflow-wrap:anywhere}
 .note{margin:32px 0;color:var(--muted)}
 .foot{margin:48px auto 32px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:.875rem}
 .foot p{margin:0 0 4px}
 .rq{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:4px 12px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--text);font:inherit;font-size:.8125rem;cursor:pointer}
-dialog{width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text)}
+.rq:disabled{color:var(--muted);cursor:default}
+dialog{width:min(420px,calc(100% - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h3{margin:0 0 4px;font-size:1.125rem;line-height:1.4}
 .rqs{margin:0 0 16px;overflow-wrap:anywhere}
-dialog label{display:block;font-size:.875rem;font-weight:700}
-dialog input{width:100%;margin:6px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit}
+fieldset{min-width:0;margin:0 0 12px;padding:0;border:0}
+legend{margin:0 0 6px;padding:0;font-size:.875rem;font-weight:700}
+.pk{display:grid;gap:6px}
+.pk.a{grid-template-columns:repeat(6,1fr)}
+.pk.c{grid-template-columns:repeat(8,1fr)}
+.op{position:relative;display:block}
+.op input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.op .em,.op .sw{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:1.5rem;line-height:1}
+.op .sw{min-height:36px}
+.op input:checked+span{border-color:var(--purple);box-shadow:0 0 0 2px var(--purple)}
+.op input:focus-visible+span{outline:3px solid var(--purple);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hint{margin:0 0 12px;color:var(--muted);font-size:.8125rem}
+.hint .btn{margin-left:8px;padding:2px 10px;font-size:.8125rem}
+${REQUEST_COLORS.map((color) => `.op .c-${color.id}{background:${color.hex}}`).join('\n')}
 #rq-msg{min-height:1.5em;margin:8px 0 0;font-size:.875rem}
 .act{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .btn{padding:8px 16px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
@@ -163,8 +183,24 @@ tools.hidden=false}
 function ask(){
 var dlg=document.getElementById('rq');
 if(!dlg||typeof dlg.showModal!=='function')return;
-var U=dlg.getAttribute('data-u'),K=dlg.getAttribute('data-k'),song=document.getElementById('rq-song'),nick=document.getElementById('rq-nick'),ts=document.getElementById('rq-ts'),msg=document.getElementById('rq-msg'),send=document.getElementById('rq-send'),close=document.getElementById('rq-close');
-var cur='',tok='',wid=null,busy=false,sent=false,loading=false;
+var U=dlg.getAttribute('data-u'),K=dlg.getAttribute('data-k'),song=document.getElementById('rq-song'),ts=document.getElementById('rq-ts'),msg=document.getElementById('rq-msg'),send=document.getElementById('rq-send'),close=document.getElementById('rq-close'),clr=document.getElementById('rq-clr');
+var cur='',curLi=null,tok='',wid=null,busy=false,sent=false,loading=false;
+var KEY='sfrq:'+U,DAY=864e5,done=recall();
+function has(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+function recall(){var o={},r={},n=Date.now(),k;
+try{o=JSON.parse(window.localStorage.getItem(KEY)||'{}')}catch(e){}
+if(!o||typeof o!=='object')return r;
+for(k in o){if(has(o,k)&&typeof o[k]==='number'&&o[k]<=n&&n-o[k]<DAY)r[k]=o[k]}
+return r}
+function remember(id){var r=recall(),k;
+for(k in done){if(has(done,k))r[k]=done[k]}
+r[id]=Date.now();done=r;
+try{window.localStorage.setItem(KEY,JSON.stringify(r))}catch(e){}}
+function mark(li){var b=li.querySelector('.rq');if(!b)return;
+var d=has(done,li.getAttribute('data-id')),m=dlg.getAttribute(d?'data-m-done':'data-m-btn');
+b.disabled=d;b.textContent=m;b.setAttribute('aria-label',m+': '+li.querySelector('.t').textContent)}
+function pick(n){var r=all(dlg,'input'),i;for(i=0;i<r.length;i++){if(r[i].name===n&&r[i].checked)return r[i].value}return ''}
+function code(){var a=pick('rq-a'),c=pick('rq-c');return a||c?a+':'+c:''}
 function say(k){msg.textContent=k?(dlg.getAttribute('data-m-'+k)||''):''}
 function arm(t){tok=t||'';send.disabled=!tok||busy||sent}
 function mount(){
@@ -181,23 +217,26 @@ s.onload=function(){loading=false;mount()};
 s.onerror=function(){loading=false;say('err')};
 document.head.appendChild(s)}
 function open(li){
-cur=li.getAttribute('data-id');sent=false;busy=false;arm('');say('');
+cur=li.getAttribute('data-id');if(has(done,cur))return;
+curLi=li;sent=false;busy=false;arm('');say('');
 song.textContent=li.querySelector('.t').textContent+' / '+li.parentNode.parentNode.querySelector('.name').textContent;
 dlg.showModal();load()}
 all(document,'li').forEach(function(li){
 if(!li.getAttribute('data-id'))return;
 var b=document.createElement('button');
-b.type='button';b.className='rq';b.textContent=dlg.getAttribute('data-m-btn');
-b.setAttribute('aria-label',dlg.getAttribute('data-m-btn')+': '+li.querySelector('.t').textContent);
+b.type='button';b.className='rq';
 b.addEventListener('click',function(){open(li)});
-li.appendChild(b)});
+li.appendChild(b);mark(li)});
 close.addEventListener('click',function(){dlg.close()});
+if(clr)clr.addEventListener('click',function(){all(dlg,'input').forEach(function(r){r.checked=false})});
 send.addEventListener('click',function(){
 if(!tok||busy||sent)return;
-var t=tok;busy=true;arm('');say('');
-fetch('/requests',{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({username:U,songId:cur,nickname:nick.value,token:t})})
+var t=tok,id=cur,li=curLi;busy=true;arm('');say('');
+fetch('/requests',{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({username:U,songId:id,nickname:code(),token:t})})
 .then(function(r){return r.status===201?'ok':r.status===403?'ver':(r.status===404||r.status===409)?'closed':'err'},function(){return 'err'})
-.then(function(k){busy=false;say(k);if(k==='ok'){sent=true;arm('')}else{arm('');if(wid!==null)window.turnstile.reset(wid)}})})}
+.then(function(k){if(k==='ok'){remember(id);mark(li)}
+if(id!==cur)return;
+busy=false;say(k);if(k==='ok'){sent=true;arm('')}else{arm('');if(wid!==null)window.turnstile.reset(wid)}})})}
 search();ask()})();`;
 
 /**
@@ -364,18 +403,35 @@ export interface RequestsConfig {
 }
 
 /**
+ * 視聴者が選ぶ「名前」（動物の絵文字と色。どちらも任意）。ラジオボタンで、スクリプトが無くても形は崩れない（送るのはスクリプト）。
+ * 絵文字は装飾（`aria-hidden`）で、読み上げには、動物・色の名前（`sr`。画面には出さない）を使う。選択の値は、`requestNickname.ts` の ID。
+ */
+function renderNicknamePicker(lang: PageLanguage): string {
+  const t = MESSAGES[lang];
+  const animals = REQUEST_ANIMALS.map(
+    (animal) =>
+      `<label class="op"><input type="radio" name="rq-a" value="${animal.id}"><span class="em" aria-hidden="true">${animal.emoji}</span><span class="sr">${animal[lang]}</span></label>`,
+  ).join('');
+  const colors = REQUEST_COLORS.map(
+    (color) =>
+      `<label class="op"><input type="radio" name="rq-c" value="${color.id}"><span class="sw c-${color.id}"></span><span class="sr">${color[lang]}</span></label>`,
+  ).join('');
+  return `<fieldset><legend>${t.pickAnimal}</legend><div class="pk a">${animals}</div></fieldset>
+<fieldset><legend>${t.pickColor}</legend><div class="pk c">${colors}</div></fieldset>
+<p class="hint">${t.pickHint}<button type="button" id="rq-clr" class="btn">${t.pickClear}</button></p>`;
+}
+
+/**
  * Request の受付のダイアログ（`<dialog>`。スクリプトが動くときだけ開く）。文言・ユーザー名・サイトキーは、すべてエスケープして属性に入れる。
  * スクリプト（`PAGE_SCRIPT`）は、定数のままなので、値は属性で渡す（CSP のハッシュが変わらない）。
  */
 function renderRequestDialog(lang: PageLanguage, username: string, config: RequestsConfig): string {
   const t = MESSAGES[lang];
   const attribute = (name: string, value: string) => ` ${name}="${escapeHtml(value)}"`;
-  return `<dialog id="rq" aria-labelledby="rq-h"${attribute('data-u', username)}${attribute('data-k', config.siteKey)}${attribute('data-m-btn', t.request)}${attribute('data-m-ok', t.requestSent)}${attribute('data-m-err', t.requestFailed)}${attribute('data-m-ver', t.requestVerify)}${attribute('data-m-closed', t.requestClosed)}>
+  return `<dialog id="rq" aria-labelledby="rq-h"${attribute('data-u', username)}${attribute('data-k', config.siteKey)}${attribute('data-m-btn', t.request)}${attribute('data-m-done', t.requested)}${attribute('data-m-ok', t.requestSent)}${attribute('data-m-err', t.requestFailed)}${attribute('data-m-ver', t.requestVerify)}${attribute('data-m-closed', t.requestClosed)}>
 <h3 id="rq-h">${t.requestTitle}</h3>
 <p id="rq-song" class="rqs"></p>
-<label for="rq-nick">${t.nickname}</label>
-<input id="rq-nick" type="text" maxlength="30" autocomplete="off" enterkeyhint="done">
-<p class="hint">${t.nicknameHint}</p>
+${renderNicknamePicker(lang)}
 <div id="rq-ts"></div>
 <p id="rq-msg" role="status"></p>
 <div class="act"><button type="button" id="rq-close" class="btn">${t.close}</button><button type="button" id="rq-send" class="btn p" disabled>${t.send}</button></div>

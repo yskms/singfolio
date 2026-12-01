@@ -14,15 +14,14 @@
 import { invalidRequest, json, methodNotAllowed, readJsonObject, serviceUnavailable, unauthorized } from './http.ts';
 import { parsePublishedSnapshot } from './publicPageRender.ts';
 import { authenticateSession, sessionTokenFromRequest } from './session.ts';
-import { cleanLine, SONG_ID } from './snapshot.ts';
+import { parseRequestNickname } from './requestNickname.ts';
+import { SONG_ID } from './snapshot.ts';
 import { verifyTurnstile, type TurnstileVerifier } from './turnstile.ts';
 import { snapshotKey, USERNAME_PATTERN } from './username.ts';
 
 export const REQUEST_LIMITS = {
   /** 受付の本文（バイト）。 */
   bodyBytes: 4096,
-  /** ニックネーム（任意）の文字数。 */
-  nicknameChars: 30,
   /** Turnstile のトークンの長さの上限（資料: 2048文字）。 */
   tokenChars: 2048,
   /** 1人の受信箱の件数。超えたら、受け付けない（古い Request を所有者が消せば、また受け付ける）。 */
@@ -44,7 +43,7 @@ export function requestsSiteKey(env: Pick<Env, 'TURNSTILE_SITE_KEY' | 'TURNSTILE
 const failure = (error: string, status: number): Response => json({ error }, status);
 
 /**
- * POST /requests。`{"username","songId","nickname"?,"token"}` を受け取り、201 `{}`。
+ * POST /requests。`{"username","songId","nickname"?,"token"}` を受け取り、201 `{}`。`nickname` は、動物と色のID（`"fox:red"`・`"fox:"`・`":red"`。空・無しは匿名）。
  * 400 `invalid_request`: 形の不備。403 `verification_failed`: Turnstile のトークンが通らない（やり直せる）。
  * 404 `not_found`: 受付を閉じている・公開中のページが無い。404 `song_not_found`: 公開中の曲にない。
  * 409 `closed`: 受信箱が上限・公開を取り下げた直後（受け付けない）。413: 本文が大きすぎる。503: 検証・R2・D1 が使えない（やり直せる）。
@@ -64,16 +63,9 @@ export async function handleCreateRequest(
   if (typeof username !== 'string' || !USERNAME_PATTERN.test(username)) return invalidRequest();
   if (typeof songId !== 'string' || !SONG_ID.test(songId)) return invalidRequest();
   if (typeof token !== 'string' || token === '' || token.length > REQUEST_LIMITS.tokenChars) return invalidRequest();
-  // ニックネームは任意。空・空白だけは「無し」。使えない文字（制御文字・向きを強制する制御）・長すぎるものは、黙って直さず断る。
-  let nickname = '';
-  if (rawNickname !== undefined && rawNickname !== null) {
-    if (typeof rawNickname !== 'string') return invalidRequest();
-    if (rawNickname.trim() !== '') {
-      const cleaned = cleanLine(rawNickname, REQUEST_LIMITS.nicknameChars);
-      if (cleaned === null) return invalidRequest();
-      nickname = cleaned;
-    }
-  }
+  // ニックネームは任意で、**自由入力ではなく、動物と色の許可リスト**（`"fox:red"`。src/requestNickname.ts）。形が違う・リストに無いものは、黙って直さず断る。
+  const nickname = parseRequestNickname(rawNickname);
+  if (nickname === null) return invalidRequest();
 
   const verified = await verify(env.TURNSTILE_SECRET_KEY, token);
   if (!verified.ok) return verified.reason === 'rejected' ? failure('verification_failed', 403) : serviceUnavailable();
@@ -119,7 +111,7 @@ export interface RequestItem {
   songId: string;
   title: string;
   artist: string;
-  /** 視聴者が入れたニックネーム。無ければ空。 */
+  /** 視聴者が選んだ動物と色（`"fox:red"` など。匿名なら空）。 */
   nickname: string;
   /** 受け取った時刻（ミリ秒）。 */
   createdAt: number;
@@ -169,7 +161,7 @@ const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 /**
  * POST /me/requests/delete。`{"id":"…"}`（その1件）か `{"songId":"…","before":<ミリ秒>}`（その曲の Request のうち、受け取った時刻が `before` 以前のもの）を、
- * 自分の受信箱から消す（受け付けない・拒否する手段も、これ。不適切なニックネームの Request も、消せる）。200 `{"deleted": <件数>}`。
+ * 自分の受信箱から消す（受け付けない・拒否する手段も、これ）。200 `{"deleted": <件数>}`。
  * **曲ごとの削除に `before` を必須にするのは、画面が読んだあとに届いた Request を、所有者が見ないまま消さないため**（画面は読み直さない。`before` には、
  * 画面がその曲に見せている最新の Request の時刻を渡す）。同じミリ秒に届いた Request は、一緒に消える（許容）。
  * 無い・他人の ID は、0件の成功（何度呼んでも同じ。他人の ID の有無を教えない）。400: `id` と `songId` の指定が、ちょうど1つでない・形が違う・

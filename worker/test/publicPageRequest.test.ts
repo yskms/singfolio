@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { describe, it } from 'node:test';
 import { PAGE_SCRIPT, renderProfilePage } from '../src/publicPageRender.ts';
+import { REQUEST_ANIMALS, REQUEST_COLORS } from '../src/requestNickname.ts';
 import { SNAPSHOT_SCHEMA, type Snapshot } from '../src/snapshot.ts';
 
 const ID_1 = '11111111-1111-4111-8111-111111111111';
@@ -26,6 +27,8 @@ class El {
   hidden = false;
   disabled = false;
   value = '';
+  name = '';
+  checked = false;
   type = '';
   className = '';
   src = '';
@@ -95,7 +98,28 @@ interface TurnstileOptions {
   'error-callback': () => void;
 }
 
-function loadPage(options: { responses?: Array<number | 'network'> } = {}) {
+const DAY = 24 * 60 * 60 * 1000;
+const T0 = 1_800_000_000_000;
+
+/** localStorage の模擬。`broken` は、ブラウザが保存を許さない（読み書きとも例外）状態。 */
+function makeStorage(broken = false) {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key: string) => {
+      if (broken) throw new Error('blocked');
+      return data.get(key) ?? null;
+    },
+    setItem: (key: string, value: string) => {
+      if (broken) throw new Error('blocked');
+      data.set(key, value);
+    },
+  };
+}
+
+function loadPage(
+  options: { responses?: Array<number | 'network'>; storage?: ReturnType<typeof makeStorage>; clock?: { now: number } } = {},
+) {
   const html = renderProfilePage(snapshot, 'yu_sings', 'en', { siteKey: 'site-key-1' });
   const root = new El('document');
   const head = new El('head');
@@ -126,7 +150,15 @@ function loadPage(options: { responses?: Array<number | 'network'> } = {}) {
   const dlg = add(root, new El('dialog'), 'rq');
   for (const m of (dialogTag[1] as string).matchAll(/ (data-[a-z-]+)="([^"]*)"/g)) dlg.setAttribute(m[1] as string, unescape(m[2] as string));
   const song = add(dlg, new El('p'), 'rq-song');
-  const nick = add(dlg, new El('input'), 'rq-nick');
+  // 動物・色のラジオボタン（HTML から。name と value を読む）。
+  const radios = [...html.matchAll(/<input type="radio" name="([^"]*)" value="([^"]*)">/g)].map((m) => {
+    const input = add(dlg, new El('input'));
+    input.type = 'radio';
+    input.name = m[1] as string;
+    input.value = m[2] as string;
+    return input;
+  });
+  const clr = add(dlg, new El('button'), 'rq-clr');
   const ts = add(dlg, new El('div'), 'rq-ts');
   const msg = add(dlg, new El('p'), 'rq-msg');
   const close = add(dlg, new El('button'), 'rq-close');
@@ -143,7 +175,9 @@ function loadPage(options: { responses?: Array<number | 'network'> } = {}) {
 
   const scripts: El[] = [];
   const turnstile = { renders: [] as TurnstileOptions[], resets: 0, rendered: null as El | null };
-  const window: { turnstile?: unknown } = {};
+  const storage = options.storage ?? makeStorage();
+  const clock = options.clock ?? { now: T0 };
+  const window: { turnstile?: unknown; localStorage?: unknown } = { localStorage: storage };
   const document = {
     head,
     getElementById: (id: string) => byId.get(id) ?? null,
@@ -157,7 +191,7 @@ function loadPage(options: { responses?: Array<number | 'network'> } = {}) {
     return originalAppend(child);
   };
 
-  vm.runInNewContext(PAGE_SCRIPT, { document, window, fetch: fakeFetch, JSON, String, Array, Promise });
+  vm.runInNewContext(PAGE_SCRIPT, { document, window, fetch: fakeFetch, JSON, String, Array, Promise, Date: { now: () => clock.now } });
 
   /** Turnstile のスクリプトの読み込みが終わった（`window.turnstile` が使える）ことにする。 */
   const loadTurnstile = () => {
@@ -175,7 +209,11 @@ function loadPage(options: { responses?: Array<number | 'network'> } = {}) {
   };
   const buttons = () => root.querySelectorAll('li').map((li) => li.children.find((child) => child.tag === 'button') as El);
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-  return { groups, dlg, song, nick, ts, msg, close, send, fetchCalls, scripts, turnstile, window, loadTurnstile, buttons, flush };
+  /** 動物・色を選ぶ（同じ name の中では、1つだけ選ばれる。ブラウザのラジオボタンと同じ）。 */
+  const choose = (name: string, value: string) => {
+    for (const radio of radios) if (radio.name === name) radio.checked = radio.value === value;
+  };
+  return { groups, dlg, song, radios, choose, clr, ts, msg, close, send, fetchCalls, scripts, turnstile, window, storage, clock, loadTurnstile, buttons, flush };
 }
 
 describe('公開ページのスクリプト（Request の受付）', () => {
@@ -221,11 +259,12 @@ describe('公開ページのスクリプト（Request の受付）', () => {
     assert.equal(p.send.disabled, true);
   });
 
-  it('送る: 本文はユーザー名・曲のID・ニックネーム・トークンだけ。Cookie は付けない。成功したら、お礼を出して、同じ内容を続けて送れない', async () => {
+  it('送る: 本文はユーザー名・曲のID・ニックネーム（動物と色）・トークンだけ。Cookie は付けない。成功したら、お礼を出して、同じ内容を続けて送れない', async () => {
     const p = loadPage({ responses: [201] });
     p.buttons()[0]!.fire('click');
     p.loadTurnstile();
-    p.nick.value = '  Hana ';
+    p.choose('rq-a', 'fox');
+    p.choose('rq-c', 'red');
     p.turnstile.renders[0]!.callback('token-1');
     p.send.fire('click');
     p.send.fire('click'); // 連打しても、1回だけ
@@ -239,7 +278,7 @@ describe('公開ページのスクリプト（Request の受付）', () => {
     assert.equal(call.init.cache, 'no-store');
     // 別の実行環境（vm）で作られたオブジェクトなので、写してから比べる。
     assert.deepEqual({ ...call.init.headers }, { 'content-type': 'application/json' });
-    assert.deepEqual(JSON.parse(call.init.body), { username: 'yu_sings', songId: ID_1, nickname: '  Hana ', token: 'token-1' });
+    assert.deepEqual(JSON.parse(call.init.body), { username: 'yu_sings', songId: ID_1, nickname: 'fox:red', token: 'token-1' });
     assert.equal(p.msg.textContent, 'Request sent. Thank you!');
     assert.equal(p.send.disabled, true);
     // トークンは1回きり。送ったあとの、同じトークンでの再送はできない。
@@ -312,5 +351,148 @@ describe('公開ページのスクリプト（Request の受付）', () => {
     assert.equal(p.msg.textContent, "Couldn't send your request. Please try again.");
     p.close.fire('click');
     assert.equal(p.dlg.closed, 1);
+  });
+
+  it('名前（動物と色）は、選んだものだけを「動物:色」で送る。選ばなければ空（匿名）。「選択を外す」で戻せる', async () => {
+    const cases: Array<[Array<[string, string]>, string]> = [
+      [[], ''],
+      [[['rq-a', 'fox']], 'fox:'],
+      [[['rq-c', 'red']], ':red'],
+      [[['rq-a', 'fox'], ['rq-c', 'red']], 'fox:red'],
+      [[['rq-a', 'fox'], ['rq-a', 'owl'], ['rq-c', 'blue']], 'owl:blue'], // 同じ組の選び直しは、あとのものだけ
+    ];
+    for (const [picks, expected] of cases) {
+      const p = loadPage({ responses: [201] });
+      p.buttons()[0]!.fire('click');
+      p.loadTurnstile();
+      for (const [name, value] of picks) p.choose(name, value);
+      p.turnstile.renders[0]!.callback('token-1');
+      p.send.fire('click');
+      await p.flush();
+      assert.equal(JSON.parse(p.fetchCalls[0]!.init.body).nickname, expected, JSON.stringify(picks));
+    }
+    const p = loadPage({ responses: [201] });
+    p.buttons()[0]!.fire('click');
+    p.loadTurnstile();
+    p.choose('rq-a', 'fox');
+    p.choose('rq-c', 'red');
+    p.clr.fire('click');
+    assert.deepEqual(p.radios.filter((radio) => radio.checked), []);
+    p.turnstile.renders[0]!.callback('token-1');
+    p.send.fire('click');
+    await p.flush();
+    assert.equal(JSON.parse(p.fetchCalls[0]!.init.body).nickname, '');
+  });
+
+  it('ダイアログの選択肢は、許可リストの動物・色と同じ並びで、自由入力の欄は無い。英語・日本語とも、読み上げの名前がある', () => {
+    for (const lang of ['en', 'ja'] as const) {
+      const html = renderProfilePage(snapshot, 'yu_sings', lang, { siteKey: 'site-key-1' });
+      const values = (name: string) =>
+        [...html.matchAll(new RegExp(`<input type="radio" name="${name}" value="([^"]*)">`, 'g'))].map((m) => m[1]);
+      assert.deepEqual(values('rq-a'), REQUEST_ANIMALS.map((animal) => animal.id));
+      assert.deepEqual(values('rq-c'), REQUEST_COLORS.map((color) => color.id));
+      assert.equal(html.includes('type="text"'), false, '視聴者の自由入力の欄を置かない');
+      assert.equal(html.includes('rq-nick'), false);
+      for (const animal of REQUEST_ANIMALS) {
+        assert.ok(html.includes(`<span class="em" aria-hidden="true">${animal.emoji}</span><span class="sr">${animal[lang]}</span>`), animal.id);
+      }
+      for (const color of REQUEST_COLORS) {
+        assert.ok(html.includes(`<span class="sw c-${color.id}"></span><span class="sr">${color[lang]}</span>`), color.id);
+      }
+    }
+  });
+
+  describe('連打対策（送った曲を、この端末に覚えて、押せなくする）', () => {
+    const sendFirst = async (p: ReturnType<typeof loadPage>) => {
+      p.buttons()[0]!.fire('click');
+      p.loadTurnstile();
+      p.turnstile.renders[0]!.callback('token-1');
+      p.send.fire('click');
+      await p.flush();
+    };
+
+    it('送れたら、その曲のボタンを「Requested」にして押せなくする（ほかの曲は押せる）。開こうとしても開かない', async () => {
+      const p = loadPage({ responses: [201] });
+      await sendFirst(p);
+      const [first, second] = p.buttons() as [El, El];
+      assert.equal(first.disabled, true);
+      assert.equal(first.textContent, 'Requested');
+      assert.equal(first.getAttribute('aria-label'), 'Requested: Blue Hour');
+      assert.equal(second.disabled, false);
+      assert.equal(second.textContent, 'Request');
+      const opened = p.dlg.modalOpened;
+      first.fire('click');
+      assert.equal(p.dlg.modalOpened, opened, '押せない曲は、開かない');
+    });
+
+    it('覚えるのは、曲のIDと時刻だけ。キーはユーザー名ごと（localStorage。Cookie は使わない）。サーバーへは送らない', async () => {
+      const p = loadPage({ responses: [201] });
+      await sendFirst(p);
+      assert.deepEqual([...p.storage.data.keys()], ['sfrq:yu_sings']);
+      assert.deepEqual(JSON.parse(p.storage.data.get('sfrq:yu_sings') as string), { [ID_1]: T0 });
+      assert.equal(p.fetchCalls.length, 1);
+      assert.equal(p.fetchCalls[0]!.init.body.includes('sfrq'), false);
+    });
+
+    it('ページを開き直しても、24時間は、押せないまま。24時間たつと、また押せる', async () => {
+      const first = loadPage({ responses: [201] });
+      await sendFirst(first);
+      const again = (now: number) => loadPage({ storage: first.storage, clock: { now } });
+
+      assert.deepEqual(again(T0 + 60_000).buttons().map((b) => b.disabled), [true, false]);
+      assert.deepEqual(again(T0 + DAY - 1).buttons().map((b) => b.disabled), [true, false]);
+      const expired = again(T0 + DAY);
+      assert.deepEqual(expired.buttons().map((b) => b.disabled), [false, false]);
+      assert.equal(expired.buttons()[0]!.textContent, 'Request');
+    });
+
+    it('送れなかったとき（403・通信の失敗など）は、覚えない。押せるまま', async () => {
+      for (const status of [403, 404, 409, 503, 'network'] as const) {
+        const p = loadPage({ responses: [status] });
+        await sendFirst(p);
+        assert.equal(p.buttons()[0]!.disabled, false, String(status));
+        assert.equal(p.storage.data.size, 0, String(status));
+      }
+    });
+
+    it('保存が許されないブラウザ（読み書きとも例外）でも、動く。そのページを開いている間だけ、押せなくする', async () => {
+      const storage = makeStorage(true);
+      const p = loadPage({ responses: [201], storage });
+      await sendFirst(p);
+      assert.equal(p.msg.textContent, 'Request sent. Thank you!');
+      assert.equal(p.buttons()[0]!.disabled, true);
+      assert.equal(storage.data.size, 0);
+      assert.equal(loadPage({ storage }).buttons()[0]!.disabled, false, '開き直せば、覚えていない');
+    });
+
+    it('壊れた・怪しい保存の値は、無視する（例外にしない）。未来の時刻・数でない値・配列・JSONでない文字列', () => {
+      const bad = ['not json', '[1,2]', 'null', '"x"', '12', JSON.stringify({ [ID_1]: 'x' }), JSON.stringify({ [ID_1]: T0 + DAY }), JSON.stringify({ [ID_1]: null })];
+      for (const value of bad) {
+        const storage = makeStorage();
+        storage.data.set('sfrq:yu_sings', value);
+        const p = loadPage({ storage });
+        assert.deepEqual(p.buttons().map((b) => b.disabled), [false, false], value);
+      }
+    });
+
+    it('別のユーザーのページの記録は、混ざらない', async () => {
+      const storage = makeStorage();
+      storage.data.set('sfrq:someone_else', JSON.stringify({ [ID_1]: T0 }));
+      assert.deepEqual(loadPage({ storage }).buttons().map((b) => b.disabled), [false, false]);
+    });
+
+    it('送っている間に別の曲を開いても、「送った曲」に印を付ける。開いた曲のダイアログの状態は、変えない', async () => {
+      const p = loadPage({ responses: [201] });
+      p.buttons()[0]!.fire('click');
+      p.loadTurnstile();
+      p.turnstile.renders[0]!.callback('token-1');
+      p.send.fire('click'); // 送信中
+      p.buttons()[1]!.fire('click'); // 別の曲を開く（応答の前）
+      await p.flush();
+      assert.deepEqual(p.buttons().map((b) => b.disabled), [true, false]);
+      assert.deepEqual(JSON.parse(p.storage.data.get('sfrq:yu_sings') as string), { [ID_1]: T0 });
+      assert.equal(p.msg.textContent, '', '開いた曲のダイアログに、前の結果を出さない');
+      assert.equal(p.song.textContent, 'さくら / Zed');
+    });
   });
 });

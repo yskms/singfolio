@@ -107,7 +107,7 @@ describe('Requests', () => {
   const valid = (username: string, overrides: Record<string, unknown> = {}) => ({
     username,
     songId: ID_1,
-    nickname: 'Hana',
+    nickname: 'fox:red',
     token: 'viewer-token',
     ...overrides,
   });
@@ -124,20 +124,52 @@ describe('Requests', () => {
       assert.equal(stored.length, 1);
       assert.deepEqual(
         { ...stored[0]!, id: 'x' },
-        { id: 'x', user_id: userId, song_id: ID_1, song_title: 'Blue Hour', song_artist: 'Aoi Lane', nickname: 'Hana', created_at: NOW },
+        { id: 'x', user_id: userId, song_id: ID_1, song_title: 'Blue Hour', song_artist: 'Aoi Lane', nickname: 'fox:red', created_at: NOW },
       );
       assert.match(stored[0]!.id, /^[0-9a-f-]{36}$/);
       assert.deepEqual(verifyCalls, [{ secret: 'secret-key', token: 'viewer-token' }]);
     });
 
-    it('ニックネームは任意（無い・null・空白だけは「無し」）。前後の空白は落とす', async () => {
+    it('ニックネームは任意（無い・null・空文字は匿名）。選ぶなら、動物と色の許可リストのIDで、どちらか片方だけでもよい', async () => {
       reset();
       const { userId, username } = await newAccount();
-      assert.equal((await viewer(valid(username, { nickname: undefined }))).status, 201);
-      assert.equal((await viewer(valid(username, { nickname: null }))).status, 201);
-      assert.equal((await viewer(valid(username, { nickname: '   ' }))).status, 201);
-      assert.equal((await viewer(valid(username, { nickname: '  さくら  ' }))).status, 201);
-      assert.deepEqual((await rows(userId)).map((row) => row.nickname).sort(), ['', '', '', 'さくら']);
+      for (const nickname of [undefined, null, '', 'fox:red', 'fox:', ':red', 'butterfly:orange']) {
+        assert.equal((await viewer(valid(username, { nickname }))).status, 201, String(nickname));
+      }
+      assert.deepEqual((await rows(userId)).map((row) => row.nickname).sort(), ['', '', '', ':red', 'butterfly:orange', 'fox:', 'fox:red']);
+    });
+
+    it('ニックネームは、許可リストに無いものを、黙って直さず断る（自由入力を受け付けない）。Turnstile にも D1 にも触れない', async () => {
+      reset();
+      const { userId, username } = await newAccount();
+      const bad: unknown[] = [
+        'Hana', // 自由な文字
+        'さくら',
+        ' fox:red', // 余分な空白
+        'fox:red ',
+        'FOX:RED', // 大文字
+        'fox', // 区切りが無い
+        'fox:red:blue',
+        ':', // 何も選んでいない形
+        'dragon:red', // リストに無い動物
+        'fox:black', // リストに無い色
+        'red:fox', // 逆順
+        '🦊:red', // 絵文字そのもの
+        '🦊',
+        'a\nb',
+        'fox:red‮',
+        12,
+        true,
+        ['fox:red'],
+        { animal: 'fox' },
+      ];
+      for (const nickname of bad) {
+        const response = await viewer(valid(username, { nickname }));
+        assert.equal(response.status, 400, JSON.stringify(nickname));
+        assert.deepEqual(await response.json(), { error: 'invalid_request' });
+      }
+      assert.deepEqual(verifyCalls, []);
+      assert.deepEqual(await rows(userId), []);
     });
 
     it('形の不備は 400。Turnstile にも D1 にも触れない', async () => {
@@ -155,10 +187,6 @@ describe('Requests', () => {
         valid(username, { token: '' }),
         valid(username, { token: undefined }),
         valid(username, { token: 'x'.repeat(REQUEST_LIMITS.tokenChars + 1) }),
-        valid(username, { nickname: 'あ'.repeat(REQUEST_LIMITS.nicknameChars + 1) }),
-        valid(username, { nickname: 'a\nb' }),
-        valid(username, { nickname: 'a‮b' }),
-        valid(username, { nickname: 12 }),
       ];
       for (const payload of bad) {
         const response = await viewer(payload);
@@ -169,19 +197,10 @@ describe('Requests', () => {
       assert.deepEqual(await rows(userId), []);
     });
 
-    it('ニックネームは30字まで（文字数。絵文字は1字）', async () => {
-      reset();
-      const { userId, username } = await newAccount();
-      assert.equal((await viewer(valid(username, { nickname: 'あ'.repeat(30) }))).status, 201);
-      assert.equal((await viewer(valid(username, { nickname: '🎤'.repeat(30) }))).status, 201);
-      assert.equal((await viewer(valid(username, { nickname: '🎤'.repeat(31) }))).status, 400);
-      assert.equal((await rows(userId)).length, 2);
-    });
-
     it('本文が大きすぎれば 413。GET は 405', async () => {
       reset();
       const { username } = await newAccount();
-      const big = await viewer(valid(username, { nickname: 'a'.repeat(REQUEST_LIMITS.bodyBytes) }));
+      const big = await viewer(valid(username, { title: 'a'.repeat(REQUEST_LIMITS.bodyBytes) }));
       assert.equal(big.status, 413);
       const get = await viewer('', env, 'GET');
       assert.equal(get.status, 405);
@@ -348,9 +367,9 @@ describe('Requests', () => {
       const mine = await newAccount();
       const other = await newAccount();
       await seed(mine.userId, [
-        { id: R1, songId: ID_1, title: 'Blue Hour', at: 100, nickname: 'Hana' },
+        { id: R1, songId: ID_1, title: 'Blue Hour', at: 100, nickname: 'fox:red' },
         { id: R2, songId: ID_2, title: 'さくら', at: 300 },
-        { id: R3, songId: ID_1, title: 'Blue Hour', at: 200, nickname: 'Ken' },
+        { id: R3, songId: ID_1, title: 'Blue Hour', at: 200, nickname: ':blue' },
       ]);
       await seed(other.userId, [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', songId: ID_1, title: 'Other', at: 400 }]);
       const response = await ownerCall('/me/requests', mine.token, undefined, 'GET');
@@ -359,8 +378,8 @@ describe('Requests', () => {
       assert.deepEqual(await response.json(), {
         requests: [
           { id: R2, songId: ID_2, title: 'さくら', artist: 'Aoi Lane', nickname: '', createdAt: 300 },
-          { id: R3, songId: ID_1, title: 'Blue Hour', artist: 'Aoi Lane', nickname: 'Ken', createdAt: 200 },
-          { id: R1, songId: ID_1, title: 'Blue Hour', artist: 'Aoi Lane', nickname: 'Hana', createdAt: 100 },
+          { id: R3, songId: ID_1, title: 'Blue Hour', artist: 'Aoi Lane', nickname: ':blue', createdAt: 200 },
+          { id: R1, songId: ID_1, title: 'Blue Hour', artist: 'Aoi Lane', nickname: 'fox:red', createdAt: 100 },
         ],
       });
     });
