@@ -61,7 +61,7 @@ export interface PublicProfile {
 
 /**
  * 視聴者が公開ページから送った Request 1件（7.6）。受け取った時点の曲名・アーティスト名を持つ（あとの Publish で曲が変わっても読める）。
- * 視聴者は匿名で、`nickname` は視聴者が任意で入れた文字列（無ければ空）。所有者のこの画面にだけ出し、公開ページには出さない。
+ * 視聴者は匿名で、`nickname` は視聴者が任意で選んだ動物と色（`"fox:red"` の形。選ばなければ空。自由入力ではない。`requestNickname.ts`）。所有者のこの画面にだけ出し、公開ページには出さない。
  */
 export interface ViewerRequest {
   id: string;

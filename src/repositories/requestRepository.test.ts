@@ -30,7 +30,7 @@ const item = (overrides: Record<string, unknown> = {}) => ({
   songId: 's-1',
   title: 'Blue Hour',
   artist: 'Aoi Lane',
-  nickname: 'Hana',
+  nickname: 'fox:red',
   createdAt: 1_700_000_000_000,
   ...overrides,
 });

@@ -2,7 +2,7 @@
 // （publishRepository と同じ）。形は docs/singfolio-publishing-backend.md §8「Requests（7.6）」が正で、Worker（worker/）とはコードを共有しない。
 //
 // 認証が要る。セッションの値は、呼び出し側（`requestService`。`accountService` の `withSession` 経由）が渡す。失敗は `AuthError`
-// （通信・認証。`apiClient` が分類する）。Request の本文（ニックネーム・曲名）・セッションの値を、エラーの `message` にもログにも出さない。
+// （通信・認証。`apiClient` が分類する）。Request の本文（名前・曲名）・セッションの値を、エラーの `message` にもログにも出さない。
 import type { ViewerRequest } from '../domain/types.ts';
 import { createApiClient, isRecord, type ApiFetchLike } from './apiClient.ts';
 import { AuthError } from './authError.ts';
