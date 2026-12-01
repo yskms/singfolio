@@ -42,6 +42,12 @@ describe('groupRequests（曲ごとにまとめる）', () => {
     assert.deepEqual(groups.map((g) => g.songId), ['e', 'b', 'd', 'c', 'a']);
   });
 
+  it('曲名順は sortKey（ひらがなとカタカナを混ぜる）。文字コード順ではない', () => {
+    // 同数・同時刻。文字コード順なら「かき」(U+304B) が「アイ」(U+30A2) より先だが、読み順では「アイ」が先。
+    const groups = groupRequests([req('1', 'a', 100, { title: 'かき' }), req('2', 'b', 100, { title: 'アイ' })]);
+    assert.deepEqual(groups.map((g) => g.title), ['アイ', 'かき']);
+  });
+
   it('1つの曲の中は新しい順。曲名・アーティスト名は、その曲の最後の Request の値', () => {
     const [group] = groupRequests([
       req('1', 's', 100, { title: 'Old title', nickname: 'A' }),
@@ -74,8 +80,8 @@ describe('requestService', () => {
         calls.push(`remove:${session}:${id}`);
         return 1;
       },
-      removeSong: async (session, songId) => {
-        calls.push(`removeSong:${session}:${songId}`);
+      removeSong: async (session, songId, before) => {
+        calls.push(`removeSong:${session}:${songId}:${before}`);
         return 2;
       },
       ...overrides,
@@ -90,14 +96,14 @@ describe('requestService', () => {
     assert.equal(groups.length, 1);
     assert.equal(groups[0]!.songId, 's');
     await service.remove('r-1');
-    await service.removeSong('s');
-    assert.deepEqual(calls, ['list:SESSION', 'remove:SESSION:r-1', 'removeSong:SESSION:s']);
+    await service.removeSong('s', 123);
+    assert.deepEqual(calls, ['list:SESSION', 'remove:SESSION:r-1', 'removeSong:SESSION:s:123']);
   });
 
   it('サインインしていなければ、どの操作も not-signed-in（通信しない）', async () => {
     const { requests, calls } = repo();
     const service = createRequestService({ access: signedOut, requests });
-    for (const task of [() => service.list(), () => service.remove('r'), () => service.removeSong('s')]) {
+    for (const task of [() => service.list(), () => service.remove('r'), () => service.removeSong('s', 1)]) {
       await assert.rejects(task(), (error) => error instanceof AuthError && error.code === 'not-signed-in');
     }
     assert.deepEqual(calls, []);

@@ -52,9 +52,12 @@ export function createRequestRepository(fetchImpl: ApiFetchLike, options: { orig
       return client.request('POST', '/me/requests/delete', { session, json: { id } }, async (response) => readDeleted(await response.json()));
     },
 
-    /** `POST /me/requests/delete`（`{songId}`）。その曲の Request をすべて消す。消した件数。 */
-    removeSong(session: string, songId: string): Promise<number> {
-      return client.request('POST', '/me/requests/delete', { session, json: { songId } }, async (response) => readDeleted(await response.json()));
+    /**
+     * `POST /me/requests/delete`（`{songId, before}`）。その曲の Request のうち、受け取った時刻が `before`（ミリ秒）以前のものを消す。消した件数。
+     * `before` は、画面がその曲に見せている最新の Request の時刻（読んだあとに届いた Request を、見ないまま消さない）。
+     */
+    removeSong(session: string, songId: string, before: number): Promise<number> {
+      return client.request('POST', '/me/requests/delete', { session, json: { songId, before } }, async (response) => readDeleted(await response.json()));
     },
   };
 }

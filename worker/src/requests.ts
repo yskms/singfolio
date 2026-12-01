@@ -168,9 +168,12 @@ export async function handleListRequests(request: Request, env: Env, now: number
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * POST /me/requests/delete。`{"id":"…"}`（その1件）か `{"songId":"…"}`（その曲の Request をすべて）を、自分の受信箱から消す
- * （受け付けない・拒否する手段も、これ。不適切なニックネームの Request も、消せる）。200 `{"deleted": <件数>}`。
- * 無い・他人の ID は、0件の成功（何度呼んでも同じ。他人の ID の有無を教えない）。400: `id` と `songId` の指定が、ちょうど1つでない・形が違う。401: セッションが無い・無効。
+ * POST /me/requests/delete。`{"id":"…"}`（その1件）か `{"songId":"…","before":<ミリ秒>}`（その曲の Request のうち、受け取った時刻が `before` 以前のもの）を、
+ * 自分の受信箱から消す（受け付けない・拒否する手段も、これ。不適切なニックネームの Request も、消せる）。200 `{"deleted": <件数>}`。
+ * **曲ごとの削除に `before` を必須にするのは、画面が読んだあとに届いた Request を、所有者が見ないまま消さないため**（画面は読み直さない。`before` には、
+ * 画面がその曲に見せている最新の Request の時刻を渡す）。同じミリ秒に届いた Request は、一緒に消える（許容）。
+ * 無い・他人の ID は、0件の成功（何度呼んでも同じ。他人の ID の有無を教えない）。400: `id` と `songId` の指定が、ちょうど1つでない・形が違う・
+ * `songId` に `before` が無い（`id` に付いている）。401: セッションが無い・無効。
  */
 export async function handleDeleteRequests(request: Request, env: Env, now: number): Promise<Response> {
   if (request.method !== 'POST') return methodNotAllowed('POST');
@@ -178,18 +181,26 @@ export async function handleDeleteRequests(request: Request, env: Env, now: numb
   if (token === null) return unauthorized();
   const parsed = await readJsonObject(request, 1024);
   if (!parsed.ok) return parsed.response;
-  const { id, songId } = parsed.body;
-  if ((id === undefined) === (songId === undefined)) return invalidRequest();
-  if (id !== undefined && (typeof id !== 'string' || !REQUEST_ID.test(id))) return invalidRequest();
-  if (songId !== undefined && (typeof songId !== 'string' || !SONG_ID.test(songId))) return invalidRequest();
+  const { id, songId, before } = parsed.body;
+  let target: { id: string } | { songId: string; before: number };
+  if (songId === undefined) {
+    if (typeof id !== 'string' || !REQUEST_ID.test(id) || before !== undefined) return invalidRequest();
+    target = { id };
+  } else {
+    if (id !== undefined || typeof songId !== 'string' || !SONG_ID.test(songId)) return invalidRequest();
+    if (typeof before !== 'number' || !Number.isSafeInteger(before) || before < 0) return invalidRequest();
+    target = { songId, before };
+  }
 
   const session = await authenticateSession(env.DB, token, now);
   if (session === null) return unauthorized();
 
   const statement =
-    id !== undefined
-      ? env.DB.prepare('DELETE FROM requests WHERE user_id = ?1 AND id = ?2').bind(session.userId, id)
-      : env.DB.prepare('DELETE FROM requests WHERE user_id = ?1 AND song_id = ?2').bind(session.userId, songId);
+    'id' in target
+      ? env.DB.prepare('DELETE FROM requests WHERE user_id = ?1 AND id = ?2').bind(session.userId, target.id)
+      : env.DB
+          .prepare('DELETE FROM requests WHERE user_id = ?1 AND song_id = ?2 AND created_at <= ?3')
+          .bind(session.userId, target.songId, target.before);
   const result = await statement.run();
   return json({ deleted: result.meta.changes });
 }

@@ -2,6 +2,7 @@ import type { RequestedSong, ViewerRequest } from '../domain/types.ts';
 import { AuthError } from '../repositories/authError.ts';
 import type { RequestRepository } from '../repositories/requestRepository.ts';
 import type { SessionAccess } from './accountService.ts';
+import { sortKey } from './text.ts';
 
 export interface RequestServiceDeps {
   /** 認証が要る呼び出しの入口（`accountService`）。サインインしていなければ、すべて `not-signed-in` */
@@ -31,6 +32,10 @@ export function groupRequests(requests: readonly ViewerRequest[]): RequestedSong
     if (a.requests.length !== b.requests.length) return b.requests.length - a.requests.length;
     const latest = (b.requests[0] as ViewerRequest).createdAt - (a.requests[0] as ViewerRequest).createdAt;
     if (latest !== 0) return latest;
+    // 曲名順は、ほかの並び替えと同じ `sortKey`（ひらがなとカタカナを混ぜる）。同じ並びのものだけ、文字コード順（並びを決まった形にするため）。
+    const titleA = sortKey(a.title);
+    const titleB = sortKey(b.title);
+    if (titleA !== titleB) return titleA < titleB ? -1 : 1;
     return a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
   });
 }
@@ -66,10 +71,13 @@ export function createRequestService({ access, requests }: RequestServiceDeps) {
       });
     },
 
-    /** その曲の Request をすべて消す。 */
-    removeSong(songId: string): Promise<void> {
+    /**
+     * その曲の Request のうち、受け取った時刻が `before`（ミリ秒）以前のものを消す。`before` には、画面がその曲に見せている最新の Request の
+     * `createdAt` を渡す（画面は読み直さないので、読んだあとに届いた Request を、所有者が見ないまま消さないため。「その曲のすべて」に「簡略化」しない）。
+     */
+    removeSong(songId: string, before: number): Promise<void> {
       return known(async () => {
-        await access.withSession((session) => requests.removeSong(session, songId));
+        await access.withSession((session) => requests.removeSong(session, songId, before));
       });
     },
   };

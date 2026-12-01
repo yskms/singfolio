@@ -109,7 +109,8 @@ export function RequestsSection() {
     if (!startDeleting(group.songId)) return;
     try {
       const { requests } = await getServices();
-      await requests.removeSong(group.songId);
+      // 画面に見せている最新の Request までを消す。読んだあとに届いた分は、消さずに残る（次に読み直したときに出る）。
+      await requests.removeSong(group.songId, (group.requests[0] as ViewerRequest).createdAt);
       if (mountedRef.current) setGroups((current) => current?.filter((g) => g.songId !== group.songId));
     } catch (error) {
       failed(error);

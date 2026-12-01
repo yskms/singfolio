@@ -97,10 +97,10 @@ describe('requestRepository', () => {
     assert.equal(calls[0]!.init.headers.Authorization, `Bearer ${SESSION}`);
   });
 
-  it('removeSong: {songId} を送る。0件も成功', async () => {
+  it('removeSong: {songId, before} を送る。0件も成功', async () => {
     const { fetchImpl, calls } = fakeFetch(() => reply(200, { deleted: 0 }));
-    assert.equal(await createRequestRepository(fetchImpl).removeSong(SESSION, 's-1'), 0);
-    assert.deepEqual(JSON.parse(calls[0]!.init.body as string), { songId: 's-1' });
+    assert.equal(await createRequestRepository(fetchImpl).removeSong(SESSION, 's-1', 1700000000000), 0);
+    assert.deepEqual(JSON.parse(calls[0]!.init.body as string), { songId: 's-1', before: 1700000000000 });
   });
 
   it('削除の応答が読めなければ、応答の不備', async () => {

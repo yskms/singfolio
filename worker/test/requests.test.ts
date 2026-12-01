@@ -402,7 +402,7 @@ describe('Requests', () => {
       assert.deepEqual(await (await ownerCall('/me/requests/delete', mine.token, { id: R1 })).json(), { deleted: 0 });
     });
 
-    it('曲を指定して、その曲の Request をすべて消す（ほかの曲・他人の分は残る）', async () => {
+    it('曲を指定して、その曲の Request を `before` 以前まで消す（ほかの曲・他人の分は残る）', async () => {
       const [R1, R2, R3] = newIds();
       const mine = await newAccount();
       const other = await newAccount();
@@ -412,15 +412,52 @@ describe('Requests', () => {
         { id: R3, songId: ID_2, title: 'さくら', at: 3 },
       ]);
       await seed(other.userId, [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002', songId: ID_1, title: 'Blue Hour', at: 4 }]);
-      const response = await ownerCall('/me/requests/delete', mine.token, { songId: ID_1 });
+      const response = await ownerCall('/me/requests/delete', mine.token, { songId: ID_1, before: 2 });
       assert.deepEqual(await response.json(), { deleted: 2 });
       assert.deepEqual((await rows(mine.userId)).map((row) => row.id), [R3]);
       assert.equal((await rows(other.userId)).length, 1);
     });
 
-    it('指定は id か songId のどちらか1つ。形が違えば 400', async () => {
+    it('曲ごとの削除は、`before` より後に届いた Request を消さない（読んだあとに届いた分を、見ないまま消さない）', async () => {
+      const [R1, R2, R3] = newIds();
+      const mine = await newAccount();
+      await seed(mine.userId, [
+        { id: R1, songId: ID_1, title: 'Blue Hour', at: 100 },
+        { id: R2, songId: ID_1, title: 'Blue Hour', at: 200 },
+        // 画面が読んだあと（最新は 200）に届いた Request。
+        { id: R3, songId: ID_1, title: 'Blue Hour', at: 201 },
+      ]);
+      const response = await ownerCall('/me/requests/delete', mine.token, { songId: ID_1, before: 200 });
+      assert.deepEqual(await response.json(), { deleted: 2 });
+      assert.deepEqual((await rows(mine.userId)).map((row) => row.id), [R3]);
+      // `before` が 0 なら、何も消えない（0件の成功）。
+      assert.deepEqual(await (await ownerCall('/me/requests/delete', mine.token, { songId: ID_1, before: 0 })).json(), { deleted: 0 });
+      assert.equal((await rows(mine.userId)).length, 1);
+    });
+
+    it('指定は id か、songId と before の組のどちらか。形が違えば 400', async () => {
       const { token } = await newAccount();
-      for (const payload of [{}, { id: 'aaaaaaaa-aaaa-4aaa-8aaa-ffffffffffff', songId: ID_1 }, { id: 'nope' }, { songId: 'nope' }, { id: 5 }, { songId: null }, '[]', 'not json']) {
+      const payloads = [
+        {},
+        { id: 'aaaaaaaa-aaaa-4aaa-8aaa-ffffffffffff', songId: ID_1 },
+        { id: 'aaaaaaaa-aaaa-4aaa-8aaa-ffffffffffff', songId: ID_1, before: 1 },
+        // id に before は付けない。songId には before が必須（整数・0以上）。
+        { id: 'aaaaaaaa-aaaa-4aaa-8aaa-ffffffffffff', before: 1 },
+        { songId: ID_1 },
+        { songId: ID_1, before: '5' },
+        { songId: ID_1, before: -1 },
+        { songId: ID_1, before: 1.5 },
+        { songId: ID_1, before: null },
+        { songId: ID_1, before: Number.MAX_SAFE_INTEGER + 2 },
+        { before: 1 },
+        { id: 'nope' },
+        { songId: 'nope', before: 1 },
+        { id: 5 },
+        { songId: null, before: 1 },
+        '[]',
+        'not json',
+      ];
+      for (const payload of payloads) {
         const response = await ownerCall('/me/requests/delete', token, payload);
         assert.equal(response.status, 400, JSON.stringify(payload));
       }
