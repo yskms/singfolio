@@ -372,3 +372,116 @@ describe('HTTP で届いた公開ページ', () => {
     }
   });
 });
+
+describe('公開ページ: Request の受付（7.6）', () => {
+  let local: LocalDatabase;
+  let bucket: R2Bucket;
+  // 受付を開いている環境（サイトキーと秘密鍵）と、閉じている環境。D1 は渡さない（公開ページは D1 に触れない）。
+  let open: Env;
+  let closed: Env;
+  before(async () => {
+    local = await openLocalDatabase();
+    bucket = local.env.SNAPSHOTS;
+    open = { SNAPSHOTS: bucket, TURNSTILE_SITE_KEY: 'site-key-1', TURNSTILE_SECRET_KEY: 'secret' } as unknown as Env;
+    closed = { SNAPSHOTS: bucket, TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: 'secret' } as unknown as Env;
+  });
+  after(async () => {
+    await local.dispose();
+  });
+
+  let counter = 0;
+  const publishedPage = async (songs = content.songs) => {
+    const username = `page_req_${counter++}`;
+    await bucket.put(snapshotKey(username), serializeSnapshot(buildSnapshot({ ...content, songs }, 2, NOW)));
+    return username;
+  };
+  const get = (pathname: string, testEnv: Env, init: RequestInit = {}) =>
+    worker.fetch(new Request(`https://singfolio.app${pathname}`, init), testEnv);
+
+  it('受付を開いている: 曲のID・ダイアログ・サイトキーが HTML に出る。CSP に Turnstile・受付の POST の許可が足される', async () => {
+    const username = await publishedPage();
+    const response = await get(`/${username}`, open);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /<li data-id="11111111-1111-4111-8111-111111111111" data-g="0">/);
+    assert.match(html, /<li data-id="22222222-2222-4222-8222-222222222222"><span class="t">/);
+    assert.match(html, new RegExp(`<dialog id="rq" aria-labelledby="rq-h" data-u="${username}" data-k="site-key-1"`));
+    assert.equal(html.match(/<dialog/g)?.length, 1);
+    // 外へ読みに行くものは、HTML に無い（Turnstile は、押したときに、スクリプトが読み込む）。
+    assert.equal(html.includes('challenges.cloudflare.com/turnstile/v0/api.js'), true, 'スクリプトの定数の中だけ');
+    assert.equal(/<script[^>]*\ssrc=/i.test(html), false);
+    assert.equal(/<iframe/i.test(html), false);
+
+    const csp = response.headers.get('content-security-policy') as string;
+    assert.match(csp, /script-src 'sha256-[^']+' https:\/\/challenges\.cloudflare\.com(;|$)/);
+    assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com(;|$)/);
+    assert.match(csp, /connect-src 'self'(;|$)/);
+    // ほかは、7.5 のまま（外のホストは、Turnstile だけ）。
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /form-action 'none'/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.deepEqual(csp.match(/https?:\/\/[^\s;']+/g), ['https://challenges.cloudflare.com', 'https://challenges.cloudflare.com']);
+    // Cookie は付けない。
+    assert.equal(response.headers.has('set-cookie'), false);
+  });
+
+  it('受付を閉じている（サイトキーが空・秘密鍵が無い）: 7.5 のまま。曲のIDも、ダイアログも、CSP の許可も出ない', async () => {
+    const username = await publishedPage();
+    for (const testEnv of [closed, { SNAPSHOTS: bucket } as Env, { ...open, TURNSTILE_SECRET_KEY: '' } as unknown as Env]) {
+      const response = await get(`/${username}`, testEnv);
+      const html = await response.text();
+      assert.equal(html.includes('data-id='), false);
+      assert.equal(html.includes('<dialog'), false);
+      assert.equal(html.includes('11111111-1111-4111-8111-111111111111'), false, '曲のIDを HTML に出さない');
+      const csp = response.headers.get('content-security-policy') as string;
+      assert.equal(csp.includes('challenges.cloudflare.com'), false);
+      assert.equal(csp.includes('connect-src'), false);
+      assert.equal(csp.includes('frame-src'), false);
+    }
+  });
+
+  it('曲が無いページ・メッセージのページには、受付の許可を足さない（スクリプトが無い）', async () => {
+    const empty = await publishedPage([]);
+    const response = await get(`/${empty}`, open);
+    const csp = response.headers.get('content-security-policy') as string;
+    assert.match(csp, /script-src 'none'/);
+    assert.equal(csp.includes('challenges.cloudflare.com'), false);
+    assert.equal(csp.includes('connect-src'), false);
+    assert.equal((await response.text()).includes('<dialog'), false);
+    const missing = await get('/page_req_nobody', open);
+    assert.equal(missing.status, 404);
+    assert.equal((missing.headers.get('content-security-policy') as string).includes('challenges.cloudflare.com'), false);
+  });
+
+  it('ETag: 受付の開閉・サイトキーの違いで変わる。304 の CSP は、200 と同じ許可（古い HTML を新しい CSP が止めない）', async () => {
+    const username = await publishedPage();
+    const a = await get(`/${username}`, open);
+    const b = await get(`/${username}`, { ...open, TURNSTILE_SITE_KEY: 'site-key-2' } as unknown as Env);
+    const c = await get(`/${username}`, closed);
+    const tags = [a, b, c].map((response) => response.headers.get('etag'));
+    assert.equal(new Set(tags).size, 3, '3つとも違う ETag');
+    const revalidated = await get(`/${username}`, open, { headers: { 'if-none-match': tags[0] as string } });
+    assert.equal(revalidated.status, 304);
+    assert.equal(revalidated.headers.get('content-security-policy'), a.headers.get('content-security-policy'));
+    // 受付を閉じた環境では、開いていたときの ETag は合わない（200 で作り直す）。
+    assert.equal((await get(`/${username}`, closed, { headers: { 'if-none-match': tags[0] as string } })).status, 200);
+  });
+
+  it('ETag の指紋: 受付を開いているときは、CSP とサイトキー', async () => {
+    const username = await publishedPage();
+    const response = await get(`/${username}`, open);
+    const csp = response.headers.get('content-security-policy') as string;
+    const fingerprint = createHash('sha256').update(`${csp}\nsite-key-1`).digest('base64').slice(0, 8).replace(/\+/g, '-').replace(/\//g, '_');
+    assert.ok((response.headers.get('etag') as string).endsWith(`.${fingerprint}"`));
+  });
+
+  it('曲名・アーティストに、タグ・属性を壊す文字があっても、ダイアログと曲のIDの属性は壊れない', async () => {
+    const attack = `"><img src=x onerror=alert(1)>`;
+    const username = await publishedPage([
+      { id: '11111111-1111-4111-8111-111111111111', title: attack, artist: attack, publicTags: [], sortOrder: 0 },
+    ]);
+    const html = await (await get(`/${username}`, open)).text();
+    assert.equal(html.includes('<img'), false);
+    assert.equal(html.match(/<script/g)?.length, 1);
+  });
+});

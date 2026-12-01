@@ -117,6 +117,16 @@ describe('wrangler.jsonc', () => {
     );
   });
 
+  it('Requests（7.6）: Turnstile の秘密鍵は秘密情報（必須）。サイトキーは空か本物のキーで、テスト用のキーを置かない', () => {
+    const vars = (config.vars ?? {}) as Record<string, unknown>;
+    assert.equal(config.secrets?.required?.includes('TURNSTILE_SECRET_KEY'), true);
+    assert.equal('TURNSTILE_SECRET_KEY' in vars, false);
+    // サイトキーは、空（受付を閉じる）か、本物のキー（`0x4` で始まる）。Cloudflare が公開しているテスト用のキー
+    // （`1x00000000000000000000AA` など。常に通る）を本番にデプロイすると、だれでも Turnstile を通れる。
+    assert.equal(typeof vars.TURNSTILE_SITE_KEY, 'string');
+    assert.match(String(vars.TURNSTILE_SITE_KEY), /^(0x4[A-Za-z0-9_-]+)?$/);
+  });
+
   it('HTTPS検査を迂回する設定を vars に置かない', () => {
     // 検査は、localhost のホスト名だけを通す。環境変数などで切る口は作らない（docs §8「HTTPS」）。
     for (const name of Object.keys(config.vars ?? {})) {

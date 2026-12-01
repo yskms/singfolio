@@ -8,6 +8,7 @@ import { runInactiveAccountDeletion } from './inactiveAccounts.ts';
 import { handleClaimUsername, handleGetProfile } from './profile.ts';
 import { handlePublicPage, insecurePublicPageRedirect, publicPageTarget } from './publicPage.ts';
 import { handlePublish, handleUnpublish } from './publish.ts';
+import { handleCreateRequest, handleDeleteRequests, handleListRequests } from './requests.ts';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -29,6 +30,10 @@ export default {
     if (pathname === '/me/username') return handleClaimUsername(request, env, Date.now());
     if (pathname === '/me/publish') return handlePublish(request, env, Date.now());
     if (pathname === '/me/unpublish') return handleUnpublish(request, env, Date.now());
+    // Requests（7.6）。視聴者の受付（匿名。`requests` は予約語なので、公開ページとぶつからない）と、所有者の読み取り・削除（認証が要る）。
+    if (pathname === '/requests') return handleCreateRequest(request, env, Date.now());
+    if (pathname === '/me/requests') return handleListRequests(request, env, Date.now());
+    if (pathname === '/me/requests/delete') return handleDeleteRequests(request, env, Date.now());
     // 公開ページ（7.5）。`/<username>`。上のパスは、予約語（src/username.ts）なので、公開ページとぶつからない。
     const page = publicPageTarget(pathname);
     if (page !== null) return handlePublicPage(request, env, page);

@@ -103,7 +103,7 @@ const HAS_SURROGATE = /[\uD800-\uDFFF]/;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const hasLoneSurrogate = (text: string): boolean => HAS_SURROGATE.test(text) && LONE_SURROGATE.test(text);
 // アプリは `randomUUID`（小文字）で曲のIDを作る。
-const SONG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const SONG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_SORT_ORDER = 1_000_000;
 
 /** コードポイント数が `max` 以下か。大半の文字列は、UTF-16の長さだけで決まる（数える手間を避ける）。 */
@@ -117,7 +117,7 @@ function withinChars(value: string, max: number): boolean {
 }
 
 /** 1行の文字列。前後の空白は落とす。空・長すぎ・使えない文字を含む場合は null。 */
-function cleanLine(value: unknown, maxChars: number): string | null {
+export function cleanLine(value: unknown, maxChars: number): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
   if (text === '' || !withinChars(text, maxChars)) return null;

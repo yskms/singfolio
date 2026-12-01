@@ -9,3 +9,9 @@ NONCE_HMAC_KEY=replace-with-a-random-value
 # ローカルでは、使い捨ての鍵で足りる（Appleには繋がない）: openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256
 # 複数行の値は、改行を \n と書いて1行にする。本番の鍵（Appleの開発者アカウントで作ったもの）は、この見本にも、リポジトリにも書かない。
 APPLE_PRIVATE_KEY=replace-with-a-throwaway-pkcs8-ec-key
+
+# Cloudflare Turnstile の秘密鍵（Request の受付で、視聴者のトークンを検証する。7.6）。ローカルでは、Cloudflare が公開している
+# テスト用の秘密鍵が使える（常に通る: 1x0000000000000000000000000000000AA。常に失敗: 2x0000000000000000000000000000000AA）。
+# 対のサイトキー（常に通る: 1x00000000000000000000AA）は、ローカルだけ wrangler.jsonc の vars の TURNSTILE_SITE_KEY を
+# 書き換えて試す（**戻す。テスト用のキーを本番にデプロイしない**）。本番の秘密鍵は、この見本にも、リポジトリにも書かない。
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

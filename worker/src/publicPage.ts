@@ -11,6 +11,9 @@
 // - URLの正規形は `/<小文字のusername>`。大文字・末尾のスラッシュは 301 で正規形へ。
 // - 存在しない名前・Unpublish済み・予約語は、どれも同じ 404（公開の有無を教えない）。
 // - 外部へ何も読みに行かない。CSP は、インラインのCSS・スクリプトのハッシュだけを許可する。
+//   **例外は、Request（7.6）の受付を開いているとき**: Turnstile のために、`challenges.cloudflare.com` を `script-src`・`frame-src` に足し、
+//   受付の POST のために `connect-src 'self'` を足す。Turnstile は、視聴者が「Request」を押したときに、はじめて読み込む。
+//   受付を閉じているとき（サイトキーが空）は、7.5 のままの CSP と HTML（曲のIDも出さない）。
 
 import {
   PAGE_SCRIPT,
@@ -21,6 +24,7 @@ import {
   type PageLanguage,
 } from './publicPageRender.ts';
 import { methodNotAllowed } from './http.ts';
+import { requestsSiteKey } from './requests.ts';
 import { RESERVED_USERNAMES, snapshotKey } from './username.ts';
 
 export interface PublicPageTarget {
@@ -79,14 +83,22 @@ async function sha256Base64(text: string): Promise<string> {
   return btoa(binary);
 }
 
-/** CSP。外部へ何も読みに行かない。スクリプトは、載せるときだけ、その内容のハッシュで許可する。 */
-export async function contentSecurityPolicy(withScript: boolean): Promise<string> {
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
+/**
+ * CSP。外部へ何も読みに行かない。スクリプトは、載せるときだけ、その内容のハッシュで許可する。
+ * `requests`: Request の受付を開いているページ。Turnstile（`script-src`・`frame-src`）と、受付の POST（`connect-src 'self'`）を足す。
+ * 受付を開いていても、スクリプトを載せないページ（曲が無い・メッセージ）には足さない。
+ */
+export async function contentSecurityPolicy(withScript: boolean, requests = false): Promise<string> {
   cachedHashes ??= { style: await sha256Base64(PAGE_STYLE), script: await sha256Base64(PAGE_SCRIPT) };
-  const script = withScript ? `'sha256-${cachedHashes.script}'` : "'none'";
+  const extra = withScript && requests;
+  const script = withScript ? `'sha256-${cachedHashes.script}'${extra ? ` ${TURNSTILE_ORIGIN}` : ''}` : "'none'";
   return [
     "default-src 'none'",
     `style-src 'sha256-${cachedHashes.style}'`,
     `script-src ${script}`,
+    ...(extra ? [`frame-src ${TURNSTILE_ORIGIN}`, "connect-src 'self'"] : []),
     'img-src data:',
     "base-uri 'none'",
     "form-action 'none'",
@@ -94,20 +106,24 @@ export async function contentSecurityPolicy(withScript: boolean): Promise<string
   ].join('; ');
 }
 
-let cachedAssetsTag: string | undefined;
+let cachedAssetsTag: { siteKey: string | null; tag: string } | undefined;
 
 /**
  * ETag に入れる、CSS・スクリプト・CSP の指紋（CSP のハッシュ付きの文字列の SHA-256 の先頭）。
  * **これを ETag に入れないと、CSS・スクリプトを変えたとき、版の上げ忘れで、ページが壊れる**: 304 のヘッダー（新しい CSP）は
  * ブラウザが保存済みの応答に反映するので、保存済みの古い HTML のインラインの `<style>`・`<script>` が、新しい CSP のハッシュと
  * 合わず、止まる（Chrome で確認。docs §8「公開ページ（7.5）」）。値を持つだけで、Promise は共有しない。
+ * Request の受付を開いているときは、サイトキーも指紋に入れる（HTML に埋め込むので、変えたとき、古いページを 304 で使い続けない）。
  */
-async function assetsTag(): Promise<string> {
-  cachedAssetsTag ??= (await sha256Base64(await contentSecurityPolicy(true)))
-    .slice(0, 8)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-  return cachedAssetsTag;
+async function assetsTag(siteKey: string | null): Promise<string> {
+  if (cachedAssetsTag?.siteKey !== siteKey || cachedAssetsTag === undefined) {
+    // 受付を閉じているときは、CSP だけ（7.5 と同じ指紋）。
+    const csp = await contentSecurityPolicy(true, siteKey !== null);
+    const source = siteKey === null ? csp : `${csp}\n${siteKey}`;
+    const tag = (await sha256Base64(source)).slice(0, 8).replace(/\+/g, '-').replace(/\//g, '_');
+    cachedAssetsTag = { siteKey, tag };
+  }
+  return cachedAssetsTag.tag;
 }
 
 function pageHeaders(csp: string, lang: PageLanguage, extra: Record<string, string> = {}): Headers {
@@ -147,7 +163,7 @@ const PAGE_CACHE_CONTROL = 'private, no-cache';
 // ETag は、スナップショット（R2のetag）・言語・ページの作り（テンプレートの版）・CSS/スクリプト/CSP の指紋で決まる。
 // CSS・スクリプト・CSP の変更は指紋が拾うので、版は要らない。**HTML の構造・文言を変えたら、版を上げる**
 // （上げないと、ブラウザが 304 で古い作りのページを使い続ける。古いだけで、動きは壊れない）。
-export const PAGE_TEMPLATE_VERSION = 1;
+export const PAGE_TEMPLATE_VERSION = 2;
 
 function matchesEtag(header: string | null, etag: string): boolean {
   if (header === null) return false;
@@ -169,6 +185,8 @@ export async function handlePublicPage(request: Request, env: Env, target: Publi
   }
 
   const lang = negotiateLanguage(request.headers.get('accept-language'));
+  // Request の受付を開いているか（サイトキーと秘密鍵がある）。開いているときだけ、受付の操作を出す。
+  const siteKey = requestsSiteKey(env);
 
   let object: R2ObjectBody | null;
   try {
@@ -178,13 +196,13 @@ export async function handlePublicPage(request: Request, env: Env, target: Publi
   }
   if (object === null) return messageResponse('not_found', lang, head);
 
-  const etag = `"${object.etag}.${PAGE_TEMPLATE_VERSION}.${lang}.${await assetsTag()}"`;
+  const etag = `"${object.etag}.${PAGE_TEMPLATE_VERSION}.${lang}.${await assetsTag(siteKey)}"`;
   // 本文はまだ読んでいない。再確認が一致するときは、読まずに 304（R2からの転送を止める）。
   if (matchesEtag(request.headers.get('if-none-match'), etag)) {
     object.body.cancel().catch(() => {});
     // 本文を読まないので、曲の有無が分からない。スクリプトを許可する側の CSP を返す（曲が無いページでは、保存済みの応答の
     // `script-src 'none'` が、ハッシュの許可に置き換わる。そのページにスクリプトは無いので、動きは変わらない）。
-    const csp = await contentSecurityPolicy(true);
+    const csp = await contentSecurityPolicy(true, siteKey !== null);
     return new Response(null, {
       status: 304,
       headers: pageHeaders(csp, lang, { etag, 'cache-control': PAGE_CACHE_CONTROL }),
@@ -200,13 +218,13 @@ export async function handlePublicPage(request: Request, env: Env, target: Publi
       console.error('public page: unreadable snapshot');
       return messageResponse('unavailable', lang, head);
     }
-    html = renderProfilePage(snapshot, target.username, lang);
+    html = renderProfilePage(snapshot, target.username, lang, siteKey === null ? null : { siteKey });
     withScript = snapshot.songs.length > 0;
   } catch {
     console.error('public page: render failed');
     return messageResponse('unavailable', lang, head);
   }
-  const csp = await contentSecurityPolicy(withScript);
+  const csp = await contentSecurityPolicy(withScript, siteKey !== null);
   // HEAD も、GET と同じ道を通って（読めない本文なら 503、CSP も GET と同じ）、本文だけを返さない。
   return new Response(head ? null : html, {
     status: 200,

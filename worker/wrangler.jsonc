@@ -29,7 +29,7 @@
   // ローカルは .dev.vars（gitignore。.dev.vars.example が見本）。ここに名前を書くと、
   // デプロイの前に、本番に無い秘密情報を検出でき、型（Env）にも出る。
   "secrets": {
-    "required": ["NONCE_HMAC_KEY", "APPLE_PRIVATE_KEY"]
+    "required": ["NONCE_HMAC_KEY", "APPLE_PRIVATE_KEY", "TURNSTILE_SECRET_KEY"]
   },
 
   // IDトークンの `aud`（src/idToken.ts の audienceFor）。どれも公開してよい識別子で、秘密情報ではない
@@ -44,7 +44,12 @@
     "APPLE_SERVICES_ID": "com.yskms.singfolio.web",
     "APPLE_TEAM_ID": "3L2FPFG722",
     "APPLE_KEY_ID": "5J7N947KW6",
-    "GOOGLE_WEB_CLIENT_ID": "432571830797-0b95abaac13gs6dkhcunkpni8d74lt6c.apps.googleusercontent.com"
+    "GOOGLE_WEB_CLIENT_ID": "432571830797-0b95abaac13gs6dkhcunkpni8d74lt6c.apps.googleusercontent.com",
+    // Requests（7.6）。Turnstile のサイトキー（公開ページのHTMLに載る。秘密情報ではない）。**空のあいだは、Request の受付を閉じる**
+    // （公開ページは受付の操作を出さず、POST /requests は 404）。ダッシュボードで Turnstile のウィジェットを作り（ホスト名は
+    // singfolio.app）、そのサイトキーをここに書いてデプロイする。緊急に止めるときも、ここを空にしてデプロイする。
+    // 対の秘密鍵は、TURNSTILE_SECRET_KEY（secret）。テスト用のキー（常に通る）を、本番に置かない。
+    "TURNSTILE_SITE_KEY": ""
   },
 
   // `database_id` は本番のD1のID（秘密ではない）。ローカルの開発・テストでは使われない。

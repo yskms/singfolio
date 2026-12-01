@@ -4,8 +4,9 @@
 // - 入力は、R2のスナップショット（許可リストで作った、公開してよい項目だけ）。My Key・Private Note・status は持っていない。
 // - すべての値を `escapeHtml` を通して出す（曲名・アーティスト・タグ・表示名・自己紹介は、利用者が入力した任意の文字列）。
 //   HTMLの文字列に、利用者の値を、エスケープせずに足さない。
-// - 外部へ何も読みに行かない（フォント・画像・スクリプト・解析のタグ）。CSS・スクリプトは、このファイルの定数で、
-//   インラインで埋める（CSP は、その内容のハッシュで許可する。src/publicPage.ts）。**`PAGE_STYLE`・`PAGE_SCRIPT` は、
+// - 外部へ何も読みに行かない（フォント・画像・スクリプト・解析のタグ）。**例外は、Request（7.6）の受付を開いているときの
+//   Turnstile だけ**（視聴者が「Request」を押したときに、はじめて読み込む。ふだんの閲覧では、何も読みに行かない）。
+//   CSS・スクリプトは、このファイルの定数で、インラインで埋める（CSP は、その内容のハッシュで許可する。src/publicPage.ts）。**`PAGE_STYLE`・`PAGE_SCRIPT` は、
 //   `<style>`・`<script>` の中身そのものを、1文字違わず埋める**（ハッシュが変わる。ハッシュは実行時に計算するので、書き換えてよい）。
 // - JavaScript が無くても、曲の一覧は読める（検索とタグの絞り込みは、あれば使える）。
 
@@ -42,6 +43,16 @@ const MESSAGES = {
     unavailableTitle: 'Temporarily unavailable',
     unavailableBody: 'Please try again in a little while.',
     songs: (count: number) => (count === 1 ? '1 song' : `${count} songs`),
+    request: 'Request',
+    requestTitle: 'Request this song',
+    nickname: 'Nickname (optional)',
+    nicknameHint: 'Only the owner can see this.',
+    send: 'Send request',
+    close: 'Close',
+    requestSent: 'Request sent. Thank you!',
+    requestFailed: "Couldn't send your request. Please try again.",
+    requestVerify: 'Verification failed. Please try again.',
+    requestClosed: "This page isn't accepting requests right now.",
   },
   ja: {
     search: '曲名・アーティストで検索',
@@ -56,6 +67,16 @@ const MESSAGES = {
     unavailableTitle: '一時的に表示できません',
     unavailableBody: 'しばらくしてから、もう一度お試しください。',
     songs: (count: number) => `${count}曲`,
+    request: 'リクエスト',
+    requestTitle: 'この曲をリクエスト',
+    nickname: 'ニックネーム（任意）',
+    nicknameHint: '持ち主だけが見られます。',
+    send: '送信',
+    close: '閉じる',
+    requestSent: 'リクエストを送りました。ありがとうございます！',
+    requestFailed: '送信できませんでした。もう一度お試しください。',
+    requestVerify: '確認に失敗しました。もう一度お試しください。',
+    requestClosed: 'このページは今、リクエストを受け付けていません。',
   },
 } as const satisfies Record<PageLanguage, unknown>;
 
@@ -95,12 +116,26 @@ h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;marg
 .name{overflow-wrap:anywhere}
 .n{flex:none;color:var(--muted);font-size:.875rem;font-weight:400}
 ul{margin:0;padding:0;list-style:none}
-li{padding:8px 0;border-bottom:1px solid var(--border)}
+li{position:relative;padding:8px 0;border-bottom:1px solid var(--border)}
+li[data-id]{padding-right:7rem}
 .t{display:block;overflow-wrap:anywhere}
 .g{display:block;color:var(--muted);font-size:.8125rem;line-height:1.4;overflow-wrap:anywhere}
 .note{margin:32px 0;color:var(--muted)}
 .foot{margin:48px auto 32px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:.875rem}
 .foot p{margin:0 0 4px}
+.rq{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:4px 12px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--text);font:inherit;font-size:.8125rem;cursor:pointer}
+dialog{width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--bg);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{margin:0 0 4px;font-size:1.125rem;line-height:1.4}
+.rqs{margin:0 0 16px;overflow-wrap:anywhere}
+dialog label{display:block;font-size:.875rem;font-weight:700}
+dialog input{width:100%;margin:6px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit}
+.hint{margin:0 0 12px;color:var(--muted);font-size:.8125rem}
+#rq-msg{min-height:1.5em;margin:8px 0 0;font-size:.875rem}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.btn{padding:8px 16px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
+.btn.p{background:var(--sel);color:var(--on-sel);border-color:var(--purple)}
+.btn:disabled{opacity:.5;cursor:default}
 `;
 
 // 検索とタグの絞り込み。キーは、アプリの検索（src/services/text.ts の searchKey）と同じ同一視（大文字小文字・
@@ -108,10 +143,11 @@ li{padding:8px 0;border-bottom:1px solid var(--border)}
 // 検索は、曲名またはアーティストに含まれる文字列。タグは1つだけ選べる（「すべて」で外す）。
 // `String.raw`: 正規表現の `\s` や `ァ` を、そのまま残す。この中に、バッククォートと「ドル＋波括弧」を書かない。
 export const PAGE_SCRIPT = String.raw`(function(){
+function all(root,sel){return Array.prototype.slice.call(root.querySelectorAll(sel))}
+function search(){
 var input=document.getElementById('q'),tools=document.getElementById('tools'),none=document.getElementById('none');
 if(!input||!tools||!none)return;
 function key(s){return s.normalize('NFKD').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim().replace(/[ァ-ヶヽヾ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-96)})}
-function all(root,sel){return Array.prototype.slice.call(root.querySelectorAll(sel))}
 var chips=all(document,'.chip'),tag='';
 var groups=all(document,'.group').map(function(el){return{el:el,artist:key(el.querySelector('.name').textContent),count:el.querySelector('.n'),rows:all(el,'li').map(function(li){var g=li.getAttribute('data-g');return{el:li,title:key(li.querySelector('.t').textContent),tags:g?g.split(' '):[]}})}});
 function apply(){
@@ -123,7 +159,46 @@ g.el.hidden=n===0;g.count.textContent=String(n);total+=n});
 none.hidden=total!==0}
 chips.forEach(function(chip){chip.addEventListener('click',function(){tag=chip.getAttribute('data-g')||'';chips.forEach(function(c){c.setAttribute('aria-pressed',c===chip?'true':'false')});apply()})});
 input.addEventListener('input',apply);
-tools.hidden=false})();`;
+tools.hidden=false}
+function ask(){
+var dlg=document.getElementById('rq');
+if(!dlg||typeof dlg.showModal!=='function')return;
+var U=dlg.getAttribute('data-u'),K=dlg.getAttribute('data-k'),song=document.getElementById('rq-song'),nick=document.getElementById('rq-nick'),ts=document.getElementById('rq-ts'),msg=document.getElementById('rq-msg'),send=document.getElementById('rq-send'),close=document.getElementById('rq-close');
+var cur='',tok='',wid=null,busy=false,sent=false,loading=false;
+function say(k){msg.textContent=k?(dlg.getAttribute('data-m-'+k)||''):''}
+function arm(t){tok=t||'';send.disabled=!tok||busy||sent}
+function mount(){
+if(wid!==null){window.turnstile.reset(wid);arm('');return}
+wid=window.turnstile.render(ts,{sitekey:K,callback:arm,'expired-callback':function(){arm('')},'error-callback':function(){arm('');say('err')}})}
+function load(){
+if(window.turnstile){mount();return}
+if(loading)return;
+loading=true;
+var s=document.createElement('script');
+s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+s.async=true;
+s.onload=function(){loading=false;mount()};
+s.onerror=function(){loading=false;say('err')};
+document.head.appendChild(s)}
+function open(li){
+cur=li.getAttribute('data-id');sent=false;busy=false;arm('');say('');
+song.textContent=li.querySelector('.t').textContent+' / '+li.parentNode.parentNode.querySelector('.name').textContent;
+dlg.showModal();load()}
+all(document,'li').forEach(function(li){
+if(!li.getAttribute('data-id'))return;
+var b=document.createElement('button');
+b.type='button';b.className='rq';b.textContent=dlg.getAttribute('data-m-btn');
+b.setAttribute('aria-label',dlg.getAttribute('data-m-btn')+': '+li.querySelector('.t').textContent);
+b.addEventListener('click',function(){open(li)});
+li.appendChild(b)});
+close.addEventListener('click',function(){dlg.close()});
+send.addEventListener('click',function(){
+if(!tok||busy||sent)return;
+var t=tok;busy=true;arm('');say('');
+fetch('/requests',{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({username:U,songId:cur,nickname:nick.value,token:t})})
+.then(function(r){return r.status===201?'ok':r.status===403?'ver':(r.status===404||r.status===409)?'closed':'err'},function(){return 'err'})
+.then(function(k){busy=false;say(k);if(k==='ok'){sent=true;arm('')}else{arm('');if(wid!==null)window.turnstile.reset(wid)}})})}
+search();ask()})();`;
 
 /**
  * 公開ページに、スクリプトを載せるか。曲があるときだけ（曲が無い・メッセージのページには、載せない。
@@ -239,8 +314,11 @@ ${report}</footer>
 `;
 }
 
-/** 曲の一覧。連続する同じアーティストの曲を、1つの見出しにまとめる（並びは、スナップショットの並びのまま）。 */
-function renderGroups(songs: PublishedSong[], tagIndex: Map<string, number>): string {
+/**
+ * 曲の一覧。連続する同じアーティストの曲を、1つの見出しにまとめる（並びは、スナップショットの並びのまま）。
+ * `withIds`: Request の受付を開いているとき、曲に `data-id`（Request が指す曲のID）を付ける。閉じているときは、HTML に曲のIDを出さない。
+ */
+function renderGroups(songs: PublishedSong[], tagIndex: Map<string, number>, withIds: boolean): string {
   const parts: string[] = [];
   let index = 0;
   while (index < songs.length) {
@@ -259,7 +337,7 @@ function renderGroups(songs: PublishedSong[], tagIndex: Map<string, number>): st
           ? ''
           : `<span class="g">${song.publicTags.map(escapeHtml).join(' · ')}</span>`;
       parts.push(
-        `<li${indices === '' ? '' : ` data-g="${indices}"`}><span class="t">${escapeHtml(song.title)}</span>${tags}</li>`,
+        `<li${withIds ? ` data-id="${escapeHtml(song.id)}"` : ''}${indices === '' ? '' : ` data-g="${indices}"`}><span class="t">${escapeHtml(song.title)}</span>${tags}</li>`,
       );
     }
     parts.push('</ul></section>');
@@ -280,8 +358,38 @@ function collectTags(songs: PublishedSong[]): string[] {
   });
 }
 
-/** 公開ページのHTML。 */
-export function renderProfilePage(snapshot: Snapshot, username: string, lang: PageLanguage): string {
+/** Request の受付を開いているときの設定。`siteKey` は、Turnstile のサイトキー（公開してよい値）。 */
+export interface RequestsConfig {
+  siteKey: string;
+}
+
+/**
+ * Request の受付のダイアログ（`<dialog>`。スクリプトが動くときだけ開く）。文言・ユーザー名・サイトキーは、すべてエスケープして属性に入れる。
+ * スクリプト（`PAGE_SCRIPT`）は、定数のままなので、値は属性で渡す（CSP のハッシュが変わらない）。
+ */
+function renderRequestDialog(lang: PageLanguage, username: string, config: RequestsConfig): string {
+  const t = MESSAGES[lang];
+  const attribute = (name: string, value: string) => ` ${name}="${escapeHtml(value)}"`;
+  return `<dialog id="rq" aria-labelledby="rq-h"${attribute('data-u', username)}${attribute('data-k', config.siteKey)}${attribute('data-m-btn', t.request)}${attribute('data-m-ok', t.requestSent)}${attribute('data-m-err', t.requestFailed)}${attribute('data-m-ver', t.requestVerify)}${attribute('data-m-closed', t.requestClosed)}>
+<h3 id="rq-h">${t.requestTitle}</h3>
+<p id="rq-song" class="rqs"></p>
+<label for="rq-nick">${t.nickname}</label>
+<input id="rq-nick" type="text" maxlength="30" autocomplete="off" enterkeyhint="done">
+<p class="hint">${t.nicknameHint}</p>
+<div id="rq-ts"></div>
+<p id="rq-msg" role="status"></p>
+<div class="act"><button type="button" id="rq-close" class="btn">${t.close}</button><button type="button" id="rq-send" class="btn p" disabled>${t.send}</button></div>
+</dialog>
+`;
+}
+
+/** 公開ページのHTML。`requests` があれば、Request の受付（曲ごとの「Request」ボタンとダイアログ）を付ける。 */
+export function renderProfilePage(
+  snapshot: Snapshot,
+  username: string,
+  lang: PageLanguage,
+  requests: RequestsConfig | null = null,
+): string {
   const t = MESSAGES[lang];
   const { displayName, bio } = snapshot.profile;
   const songs = snapshot.songs;
@@ -312,10 +420,10 @@ ${bio === '' ? '' : `<p class="bio">${escapeHtml(bio)}</p>\n`}<p class="meta">${
     main = `<div id="tools" class="tools" hidden><div class="wrap"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="${t.search}" aria-label="${t.search}">
 ${chips}</div></div>
 <main class="wrap">
-${renderGroups(songs, tagIndex)}
+${renderGroups(songs, tagIndex, requests !== null)}
 <p id="none" class="note" role="status" hidden>${t.none}</p>
 </main>
-`;
+${requests === null ? '' : renderRequestDialog(lang, username, requests)}`;
   }
 
   return renderPage(

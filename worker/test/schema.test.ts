@@ -46,14 +46,14 @@ describe('D1のスキーマ（migrations/）', () => {
     return row?.n;
   };
 
-  it('6つのテーブルがある（wranglerの管理用のテーブルを除く）', async () => {
+  it('7つのテーブルがある（wranglerの管理用のテーブルを除く）', async () => {
     const { results } = await db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
       .all<{ name: string }>();
     const names = results
       .map((row) => row.name)
       .filter((name) => name !== 'd1_migrations' && !name.startsWith('sqlite_') && !name.startsWith('_cf_'));
-    assert.deepEqual(names, ['identities', 'profiles', 'retired_usernames', 'sessions', 'used_nonces', 'users']);
+    assert.deepEqual(names, ['identities', 'profiles', 'requests', 'retired_usernames', 'sessions', 'used_nonces', 'users']);
   });
 
   it('identities: provider は apple か google だけ', async () => {
@@ -245,6 +245,57 @@ describe('D1のスキーマ（migrations/）', () => {
         db.prepare("INSERT INTO retired_usernames (username, retired_at) VALUES ('Bad-Name', 1)").run(),
         /CHECK constraint failed/,
       );
+    });
+  });
+
+  describe('requests（0005）', () => {
+    const addRequest = (userId: string, id: string, overrides: { nickname?: string; title?: string } = {}) =>
+      db
+        .prepare(
+          'INSERT INTO requests (id, user_id, song_id, song_title, song_artist, nickname, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(id, userId, 'song-1', overrides.title ?? 'Blue Hour', 'Aoi Lane', overrides.nickname ?? '', 1)
+        .run();
+
+    it('requests: ニックネームの既定は空。ID は一意', async () => {
+      const userId = await addUser();
+      await db
+        .prepare("INSERT INTO requests (id, user_id, song_id, song_title, song_artist, created_at) VALUES ('schema_r1', ?, 's', 't', 'a', 1)")
+        .bind(userId)
+        .run();
+      const row = await db.prepare("SELECT nickname FROM requests WHERE id = 'schema_r1'").first<{ nickname: string }>();
+      assert.equal(row?.nickname, '');
+      await assert.rejects(addRequest(userId, 'schema_r1'), /UNIQUE constraint failed: requests\.id/);
+    });
+
+    it('requests: 存在しないユーザーは指せない。長さの CHECK（ニックネーム30字・曲名200字）。時刻に文字列は入らない', async () => {
+      const userId = await addUser();
+      await assert.rejects(addRequest('no-such-user', 'schema_r2'), /FOREIGN KEY constraint failed/);
+      await assert.rejects(addRequest(userId, 'schema_r3', { nickname: 'a'.repeat(31) }), /CHECK constraint failed/);
+      await addRequest(userId, 'schema_r4', { nickname: 'あ'.repeat(30) });
+      await assert.rejects(addRequest(userId, 'schema_r5', { title: 'a'.repeat(201) }), /CHECK constraint failed/);
+      await assert.rejects(
+        db.prepare("UPDATE requests SET created_at = 'today' WHERE id = 'schema_r4'").run(),
+        /cannot store TEXT value in INTEGER column/,
+      );
+    });
+
+    it('requests: users を消すと一緒に消える（ほかのユーザーの Request は残る）', async () => {
+      const userId = await addUser();
+      const otherId = await addUser();
+      await addRequest(userId, 'schema_r6');
+      await addRequest(otherId, 'schema_r7');
+      await db.prepare('DELETE FROM users WHERE id = ?').bind(userId).run();
+      assert.equal(await count('requests', 'user_id', userId), 0);
+      assert.equal(await count('requests', 'user_id', otherId), 1);
+    });
+
+    it('requests: 受信箱の件数と一覧は、索引（user_id, created_at）で引く（表の全件を走査しない）', async () => {
+      const { results } = await db
+        .prepare('EXPLAIN QUERY PLAN SELECT COUNT(*) FROM requests WHERE user_id = ?')
+        .bind('x')
+        .all<{ detail: string }>();
+      assert.match(results.map((row) => row.detail).join('\n'), /USING (COVERING )?INDEX requests_user_created/);
     });
   });
 });
