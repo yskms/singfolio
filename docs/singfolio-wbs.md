@@ -450,7 +450,8 @@ v1.0より後（公開機能・Requests）の実装順序は、
         Google の同意画面は、基本のスコープだけなので検証は必須ではない（ロゴ・アプリ名を出すときだけブランドの検証）。**「アプリを公開」（本番環境）には、アプリ名・サポートメール・ホームページ・
         プライバシー ポリシーの URL が要る**（コンソールが断る。2026-12-01）。**ブランディングの入力は先に済ませて保存するが、「アプリを公開」は、アカウント版のポリシーを `privacy-policy.md` に反映して push したあとに押す**
         （今の公開中のポリシーは、アカウントの説明が無い版。「テスト中」のままでも、基本のスコープなら、テストユーザー以外もサインインできた）。URL は `https://yskms.github.io/singfolio/` と
-        `/privacy-policy.html`。**`github.io` を拒否されたら**、自分のドメイン（`singfolio.app`。Search Console で確認）に置く（Worker で静的に配る案。そのとき作る）。Play の削除の窓口（メールは案内まで）の形は、同じ構成の別アプリが審査を通った。
+        `/privacy-policy.html`。**`github.io` を拒否されたら**（**2026-12-01 に、ブランディングの入力は保存できた**: アプリ名・サポートメール・ホームページ・ポリシーの URL・承認済みドメイン `yskms.github.io`。「アプリを公開」は未。ロゴなし。
+        リリースで利用規約の URL を足して公開する）、自分のドメイン（`singfolio.app`。Search Console で確認）に置く（Worker で静的に配る案。そのとき作る）。Play の削除の窓口（メールは案内まで）の形は、同じ構成の別アプリが審査を通った。
         （`singfolio-privacy-policy-next.md` を `privacy-policy.md` に。`singfolio-store-listing.md` §6）。
     -   リリースの手順: `ACCOUNT_ENABLED`（`src/services/index.ts`）と `eas.json` の `account-test` を外す。7.3.13 の確認用ビルドはリリースしない（CLAUDE.md「アカウント（アプリ側）」）。
     -   Requests のアプリの画面・公開ページの、Android・実機・Safari・iOS・スクリーンリーダーでの確認（7.6.6 の本番での通しは、利用者の端末のブラウザで済んだ）。
