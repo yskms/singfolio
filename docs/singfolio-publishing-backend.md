@@ -1055,14 +1055,11 @@ Googleの公式SDKだけを使う、自作の薄いExpoモジュールで実装�
 -   **置き場所は Settings の `Account`**（Profile ではない）。Settings の行には、サインイン中の手段を出さない: Settings がSecureStoreを読まず、
     `getSignedInProvider` の失敗を考えなくて済むようにするため（状態は Account 画面だけが読む）。行は、`account.available`（`auth` を注入したビルド）が
     真のときだけ出す。
--   **リリースのビルドでは、7.3.13 まで出さない。** `src/services/index.ts` の `ACCOUNT_ENABLED`（`__DEV__ || process.env.EXPO_PUBLIC_SINGFOLIO_ACCOUNT === '1'`）が偽なら、
-    `auth` を注入せず（`account.available` が偽。`signIn` は `provider-unavailable`）、入口も出ない。理由: Workerが未デプロイで（本番は nonce と HTTPS の検査だけ）、
-    プライバシーポリシー・ストアの申告が、アカウントを前提にしていない（7.3.12）。署名したビルドで確かめるとき（7.3.13）は、
-    **`eas.json` のプロファイル `account-test`**（`production` を継承し、`env` に `EXPO_PUBLIC_SINGFOLIO_ACCOUNT=1`）でビルドする
-    （`eas build --local --profile account-test`。手でシェルの変数を付ける運用はしない。`eas config` で、プロファイルの `env` が読み込まれることは確かめた。
-    `--local` のビルドに実際に埋め込まれるかは、7.3.13 で、入口が出ることで確かめる）。**このビルドは、App Store の審査・Play の製品版へ昇格させない**:
-    `production` と同じ `autoIncrement` の番号列で、TestFlight・内部テストで見分けがつかない（Worker 未デプロイ・ポリシー未更新のまま出ないように、
-    昇格の前に、どちらのプロファイルで作ったかを確かめる）。7.3.12・7.3.13 が済んだら、この条件とプロファイルを外す。
+-   **`ACCOUNT_ENABLED` のゲートと `eas.json` の `account-test` プロファイルは、7.7（2026-12-05）で外した。** それまでは、`src/services/index.ts` の
+    `ACCOUNT_ENABLED`（`__DEV__ || process.env.EXPO_PUBLIC_SINGFOLIO_ACCOUNT === '1'`）が偽なら `auth` を注入せず、リリースのビルドには出さなかった
+    （理由: Workerが未デプロイで、プライバシーポリシー・ストアの申告が、アカウントを前提にしていなかった）。署名したビルドでの確認（7.3.13・7.4.11・7.6）は
+    `account-test`（`production` を継承し、`env` に `EXPO_PUBLIC_SINGFOLIO_ACCOUNT=1`）で作り、製品版・審査へは昇格させなかった。いまは、通常のビルドが `auth` を注入する。
+    `createServices` が `auth` を受け取らない形（`account.available` が偽。`signIn` は `provider-unavailable`）は、テストと、使えないときの退避として残している。
 -   **ルート（`app/account.tsx`）も、`account.available` が偽なら開かない**（先頭の画面へ `Redirect`）。入口の行を出さないだけでは、`singfolio://account` で
     開けてしまう（実測。リリース既定のビルドで、サインアウト中の表示が出た）。
 -   **この画面の失敗は、ErrorBoundary に伝えない。** ログインを要求しないので、`getSignedInProvider` の失敗も含め、画面の中で伝えて、やり直せるようにする。
@@ -1160,7 +1157,7 @@ nonce・セッションの失効・Appleのトークン失効の方式は、「�
     別の人のページを指しうる。再利用させない案では、名前だけを、ユーザーIDと結びつけずに残す
     （プライバシーポリシーに書く）。**決定（7.4）: 再利用させない。** アカウントの削除（`deleteUserAccount`）で、`username` だけを
     別の表（ユーザーIDとの外部キーを持たない）に残し、`username` の確保の対象外にする（7.4.3・7.4.5）。名前そのものが
-    個人を特定しうる場合もあるので、この保存はポリシーに書く（7.4.10。`singfolio-privacy-policy-next.md` の「Public profile」）。
+    個人を特定しうる場合もあるので、この保存はポリシーに書く（7.4.10。`privacy-policy.md` の「Public profile」）。
 -   大文字や末尾のスラッシュ付きのURL（`/Yskms` など）の扱い。R2のキーは大文字と小文字を区別するので、
     そのままでは404になる。小文字の正規のURLへリダイレクトする案。
     **決定（7.5）: 小文字の正規のURL（`/<username>`）へ 301。** 理由と詳細は「公開ページ（7.5）」。

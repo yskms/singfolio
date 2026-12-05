@@ -773,8 +773,8 @@ Settings タブに、`Appearance` / `Language` / `Suggestions` / `Tags` / `Artis
 
 Settings の `Account` から開く画面（`app/account.tsx`。連打で重ねない）。ログイン・ログアウト・「ほかの端末をすべて
 ログアウト」・アカウントの削除。**ログインを要求しない**（アカウントが無くても、v1.0の機能は何も変わらない）。
-アカウントが使えるビルドだけ（`account.available`）で、リリースのビルドでは 7.3.13 まで出さない（入口の行だけでなく、
-画面も、`singfolio://account` では開かず、先頭の画面へ戻す。`src/services/index.ts` の `ACCOUNT_ENABLED`。`singfolio-publishing-backend.md` §8「アカウントの画面」）。
+アカウントが使えるとき（`account.available`。通常のビルドは常に真。`auth` を注入しない形は、テストと退避）だけ（入口の行だけでなく、
+画面も、`singfolio://account` では開かず、先頭の画面へ戻す。`singfolio-publishing-backend.md` §8「アカウントの画面」）。
 
 置き場所は Settings（Profile ではない）: Profile は「自分の Singfolio」（件数と Show Mode の入口）で、アカウントの
 管理は設定に近い。公開の設定（Public Profile。§7）は Profile に置き、サインインしていないときだけ、そこから Account へ行く導線を出す。

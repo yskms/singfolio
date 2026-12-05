@@ -1,23 +1,6 @@
-<!--
-  利用規約（アカウント機能つきの版）の下書き。公開しない（`singfolio-*.md` は Jekyll の exclude で公開されない）。
-
-  使い方: アカウントを出す版のリリース手順で、プライバシーポリシー（`singfolio-privacy-policy-next.md` → `privacy-policy.md`）と一緒に、
-  このファイルを `docs/terms.md`（Primer で描画。`privacy-policy.md` と同じ作り）として公開する（このコメントは写さない）。
-  公開する URL は `https://yskms.github.io/singfolio/terms.html`（Google の同意画面の「アプリケーション利用規約」・ストアの掲載・アプリ内の
-  リンクに登録する。同意画面のドメインが `singfolio.app` に変わったら、そちらに合わせる）。
-  `docs/terms.md` は main に push した時点で公開される（GitHub Pages）ので、アカウントを出すまでは、そちらを置かない
-  （アカウントの規約を、アカウントが無い版に先に出さない。ポリシーと同じ理由）。
-  施行日（Effective date）は、反映する日（リリースの日）にする。
-
-  根拠: 取り下げ・停止の権限は、公開ページの通報（「Report this page」。docs §8「公開ページ（7.5）」）と、公開ページの取り下げの手順（運営者の判断）の法的な裏付け。
-  Apple のガイドライン 1.2（ユーザー生成コンテンツ）の備え（禁止する内容・通報・対応・連絡先）にもなる。書式と条文の組み立ては、同じ作者の別アプリの利用規約に倣った。
-  **法律の専門家の確認は受けていない下書き**。免責・責任の範囲の条文（日本の消費者契約法の求めに合わせた書き方）は、リリースの前に、読み直す。
-  事実の出どころは、プライバシーポリシーの下書き（公開されるもの・自動削除・Requests）。そちらの数字・仕様を変えたら、ここも直す。
--->
-
 # Singfolio Terms of Use / 利用規約
 
-Effective date / 施行日: (to be set at release / リリース時に決める)
+Effective date / 施行日: December 5, 2026 / 2026年12月5日
 
 ## English
 

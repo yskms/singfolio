@@ -8,7 +8,7 @@
 -   `docs/singfolio-requirements.md` --- 要件・対象外・UI/ブランド方針
 -   `docs/singfolio-screen-flow.md` --- v1.0の画面設計
 -   `docs/singfolio-publishing-backend.md` --- 公開機能・バックエンド方針（Cloudflareに決定。実装前に確かめることを含む）。
-    アカウントを出す版のポリシーの下書きは `docs/singfolio-privacy-policy-next.md`、ストアの申告の下書きは `docs/singfolio-store-listing.md` §6
+    ポリシー・利用規約は `docs/privacy-policy.md`・`docs/terms.md`（保守メモは `docs/singfolio-policy-maintenance.md`）、ストアの申告の下書きは `docs/singfolio-store-listing.md` §6
 -   `docs/singfolio-data-model.md` --- ローカルDB（SQLite）のスキーマ・マイグレーション方針
 -   `docs/singfolio-wbs.md` --- v1.0と、v1.0より後の公開機能の作業分解と進捗
 -   `docs/Singfolio ブランドスタイルガイドとアプリ展示板.png` --- ブランドカラー・フォント（確定。
@@ -70,12 +70,10 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     プライバシーポリシー（`docs/privacy-policy.md`）とストアの申告は、この範囲を前提に書いてある。
     外部へ送るものを増やしたら、方針・`docs/singfolio-store-listing.md`・ストアの申告も直す。
     同期処理は先行実装しない。
--   アカウント（7.3。サインイン・サインアウト・削除）は実装済みだが、リリースのビルドでは `ACCOUNT_ENABLED` で閉じている
-    （下の「アカウント（アプリ側）」）。**公開中の `docs/privacy-policy.md` は、アカウントを出す版が出るまで書き換えない**
-    （main に push した時点で GitHub Pages に出る。出すと、アプリが持たない機能の説明が公開される）。アカウントを出す版のポリシーは
-    `docs/singfolio-privacy-policy-next.md`（`singfolio-*.md` なので公開されない）に下書きがあり、アカウントを出す版のリリース手順（7.3.13 の確認用ビルドはリリースしない）で
-    `privacy-policy.md` に反映する。利用規約の下書きは `docs/singfolio-terms-next.md`（同じ扱い。アカウントを出す版まで `docs/terms.md` を置かない）。
-    ストアの申告の下書きは `docs/singfolio-store-listing.md` §6。
+-   アカウント（7.3。サインイン・サインアウト・削除）は、アカウントを出す版（1.1.0。7.7）から、リリースのビルドでも出る（`ACCOUNT_ENABLED` のゲートと
+    `eas.json` の `account-test` は、7.7 で外した。下の「アカウント（アプリ側）」）。**`docs/privacy-policy.md`・`docs/terms.md` は、アカウントを出す版の内容**
+    （main に push した時点で GitHub Pages に出る。アカウントを出す版の審査より前に出る）。文面・数字を変えるときは、`docs/singfolio-policy-maintenance.md`
+    （コードの定数との対応・施行日・お知らせ）を読む。ストアの申告の下書きは `docs/singfolio-store-listing.md` §6。
 -   v1.0で実装しない設定項目（Dataなど）は画面に表示しない。
 
 ### 公開機能のバックエンド
@@ -235,7 +233,7 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
 -   認証が要る呼び出しを足すときは、**401 のときだけ**端末のセッションを捨てる（503・5xx・通信の失敗では捨てない）。
 -   `account.signOutOthers()`・`deleteAccount()` は、サインイン中にだけ使える（`not-signed-in`）。認証が要るサーバーの呼び出しは `authorized` を通す（401 のときだけ
     端末のセッションを捨てる）。`deleteAccount` は、**ログイン中の手段で再認証する**（Apple（iOS）は `getIdTokenWithCode` で認可コードも得る）。成功したら端末のセッションを捨てる。
-    端末内のレパートリーは消さない。再認証ができない利用者の逃げ道（再認証なしの削除）は作らない（決定済み。窓口はメール。運営者はメールからアカウントを引けない（メールアドレスも名前も保存しない）ので、サインインできない人は、1年の自動削除を待つ。公開の GitHub Issues は向かない。ポリシー `singfolio-privacy-policy-next.md`）。
+    端末内のレパートリーは消さない。再認証ができない利用者の逃げ道（再認証なしの削除）は作らない（決定済み。窓口はメール。運営者はメールからアカウントを引けない（メールアドレスも名前も保存しない）ので、サインインできない人は、1年の自動削除を待つ。公開の GitHub Issues は向かない。ポリシー `privacy-policy.md`）。
     要求（`/auth/delete`）を送ったあとの `network` と `invalid-response` は、Service が `delete-unconfirmed` に読み替える（要求を送る前の `T` の取得の `network` は、何も消えていないので読み替えない。`unavailable` も読み替えない: Workerの 503 はD1を消す前）。
     `/auth/delete` だけ、待つ上限が30秒（`authRepository` の `DELETE_TIMEOUT_MS`。ほかは10秒）。**10秒に「揃え」ない**: Workerは、公開鍵の取得・コードの交換・失効を順に待ち
     （それぞれ最大5秒）、先に打ち切ると、サーバーで削除が済んでいるのに、アプリは `network` と受け取り、端末のセッションも残る（やり直すと 401）。
@@ -254,10 +252,9 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
     メモリにだけ置く（アプリが終了したときの再開は実装しない。決定済み。docs §8）。`openBrowserAsync` のオプション（`createTask`・`useProxyActivity`・
     `showInRecents`）は、既定と同じ値を明示して固定している（`src/services/index.ts`）。外さない: 旧来の経路は、Custom Tab を最近使ったアプリに出さず、
     アプリの外へ移ると破棄する（SMSの確認コードを別のアプリで開く経路が壊れる）。
--   **Account 画面（`app/account.tsx`・`ui/AccountSection.tsx`。7.3.11）。** 入口は Settings の `Account` で、`account.available` が真のビルドだけ。
-    **`src/services/index.ts` の `ACCOUNT_ENABLED` は、WBS 7.7（アカウントを出す版のリリース手順）まで外さない**（7.3.12・7.3.13 は済んだ。公開機能 7.4〜7.6 とポリシー・申告を、一緒に出すため）（リリースのビルドでは `auth` を注入せず、入口の行も、ルート `singfolio://account` も閉じる。
-    ポリシー・申告がアカウントを前提にしていないため（Workerは 7.3.13 でデプロイした）。署名したビルドで確かめるときだけ、`eas.json` の `account-test` プロファイル
-    （`EXPO_PUBLIC_SINGFOLIO_ACCOUNT=1`）でビルドし、**そのビルドを製品版・審査へ昇格させない**）。
+-   **Account 画面（`app/account.tsx`・`ui/AccountSection.tsx`。7.3.11）。** 入口は Settings の `Account` で、`account.available`（`auth` を注入したときだけ真。`createServices` が `auth` を受け取らない形は、テストと、使えないときの退避として残す。
+    偽なら、入口の行も、ルート `singfolio://account` も閉じる）が真のときだけ。**`src/services/index.ts` の `ACCOUNT_ENABLED` のゲートと、`eas.json` の `account-test` プロファイルは、
+    7.7（2026-12-05）で外した**（公開機能 7.4〜7.6 とポリシー・利用規約・申告を、一緒に出すため。7.3.13 の確認用ビルドは `account-test` で作り、製品版へ昇格させなかった）。
     Settings の行に、サインイン中の手段（値）を出さない（Settings が SecureStore を読まない）。この画面の失敗は ErrorBoundary に伝えず、画面の中で出す。
     操作のあとは、成功・失敗とも、サインインの状態を読み直す。実行中は戻れない（`usePreventRemove`。削除の結果を伝えられなくなる）。iOS の Apple は
     `AppleAuthenticationButton`（`style` に背景色・角丸を入れない。App Store のガイドラインに反する）。つなぐ画面・再認証なしの削除・Googleの
@@ -615,7 +612,7 @@ PNGのモックアップは画面の参考イメージであり、機能・表�
 -   ビルド番号（iOSの buildNumber・AndroidのversionCode）は、EAS が持つ（`eas.json` の
     `appVersionSource: "remote"`、`production` の `autoIncrement`）。`app.json` に書かない
     （書いても無視される）。`app.json` の `version`（ストアの表示版）は手で上げる（EAS は上げない）。
-    **公開済みの版の番号には、App Store Connect・TestFlight がビルドを受け付けない。** ストアへ上げるビルド（`account-test` を含む）の前に、
+    **公開済みの版の番号には、App Store Connect・TestFlight がビルドを受け付けない。** ストアへ上げるビルドの前に、
     今の番号が公開済みなら、**ユーザーに聞かずに**上げる（新機能を含む版は minor、不具合修正だけなら patch。上げた番号は報告する）。`eas init` は
     `app.json` に、プラグインの展開結果（`CFBundleLocalizations` など）まで書き込むので、
     やり直すときは `projectId` と `owner` 以外の差分を戻す。

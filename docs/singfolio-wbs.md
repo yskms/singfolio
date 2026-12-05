@@ -271,7 +271,7 @@ v1.0より後（公開機能・Requests）の実装順序は、
         NULL は消さない側。D1のクエリは2回だけ（Freeは1回の実行で50回まで）。**D1の `meta.changes` は、外部キーのカスケードで消えた行も数える**（ローカルのD1と、本番（7.6.6）で実測。「1のとき成功」ではなく
         「0より大きいとき」）。Node のテストと、`wrangler dev --test-scheduled`（workerd）で確かめた。本番へは次のデプロイで登録される（§8「未使用のアカウントの自動削除」）。
         **削除の窓口（決定）**: メール（`yskms.studio@gmail.com`）。運営者はメールからアカウントを引けないので、サインインできない人は1年の自動削除を待つ。ポリシーにそのまま書いた。
-        **文書**: `docs/singfolio-privacy-policy-next.md`（英日。アカウントを出す版のポリシー。公開しない。アカウントを出す版のリリース手順で `privacy-policy.md` に反映する。7.3.13 の確認用ビルドはリリースしない）、
+        **文書**: `docs/privacy-policy.md`（英日。アカウントを出す版のポリシー。下書き `singfolio-privacy-policy-next.md` は、7.7 で反映して削除した。保守メモは `docs/singfolio-policy-maintenance.md`）、
         `docs/singfolio-store-listing.md` §6（App プライバシー・データ セーフティ・App Review のメモ・Googleの同意画面・SDK のマニフェストの読み直し）、CLAUDE.md。
         **ユーザーの判断・作業が要る点（アカウントを出す版のリリースの前）**: (1) iOS の App プライバシー: GoogleSignIn 10.1.0 のマニフェストが、名前・メール・電話番号・位置情報などの収集を宣言している。
         (A) 2項目だけ、(B) マニフェストの種別も申告、(C) iOS は Apple のみ、のどれにするか（§6。**(A) に決めた**。7.7）。(2) Google の同意画面（本番環境。ホームページ・ポリシーのURLが
@@ -385,7 +385,7 @@ v1.0より後（公開機能・Requests）の実装順序は、
         （差が0なら通信しない。Pending は端末の記録との差で、別に保存しない）。背景では確認を始めない（タイマーが背景で発火しても `isForeground` で止める）。設定は公開中だけ使う
         （Unpublish・公開していないと分かったときにオフへ戻し、公開前はオンにできない）。画面は Public Profile のスイッチと状態の行。Nodeのテストと、iOS Simulator（偽のService）で確かめた
         （§8「Auto Publish（7.4.9b）」）。既知の限界: 応答を受け取れなかった自動の Publish のあとは、`stopped(version-conflict)` になり、Publish Now の置き換えで解決する（冪等キーは未実装）
-    -   [x] 7.4.10 文書。`singfolio-privacy-policy-next.md` に「Public profile」の節（英語・日本語。公開される内容・されない内容・Publish と Auto Publish・Unpublish・削除後に残る `username`・
+    -   [x] 7.4.10 文書。下書き（7.7 で `privacy-policy.md` に反映）に「Public profile」の節（英語・日本語。公開される内容・されない内容・Publish と Auto Publish・Unpublish・削除後に残る `username`・
         サインインできない人の公開ページ）を足し、要約・保存するもの・自動削除（公開ページのあるアカウントは対象外。「使った」に公開機能の通信を含める）の説明を直した。
         `singfolio-store-listing.md` §6 に、App プライバシー（その他のユーザーコンテンツ・username をユーザーIDに含める）・Play のデータ セーフティ・App Review のメモ・
         年齢指定と IARC の見直し・削除後に残るものを足した。公開中の `privacy-policy.md` は、アカウントを出す版が出るまで書き換えない。
@@ -411,7 +411,7 @@ v1.0より後（公開機能・Requests）の実装順序は、
         公開ページの `GET`・`HEAD` だけ HTTP を HTTPS へ 308、`Accept-Language` で日本語・英語、通報のリンク（`mailto:`）。内容は、表示名・自己紹介・曲数・検索・タグ（1つ）・アーティスト別の見出し。
         Nodeのテスト（ページのスクリプトは、描画したHTMLから作った最小のDOMで実行）、`wrangler dev`（workerd）、ヘッドレスの Chrome（幅390px。ライト・ダーク・CSP違反なし）で確かめた。
         1000曲の CPU は、Node で初回約3ms・温まったあと約1.1ms（本番は未確認。§8）
-    -   [x] 7.5.2 文書。`singfolio-privacy-policy-next.md` に「Visitors to a public profile」（視聴者のアクセス。Cloudflare が扱う情報・Cookie と解析が無いこと・`noindex`・取り下げの反映）を足し、
+    -   [x] 7.5.2 文書。下書き（7.7 で `privacy-policy.md` に反映）に「Visitors to a public profile」（視聴者のアクセス。Cloudflare が扱う情報・Cookie と解析が無いこと・`noindex`・取り下げの反映）を足し、
         サインインできない持ち主の取り下げの窓口を「Report this page」のリンクとメールに直した。公開ページが出さない項目（Publish の時刻・版）を「公開されるもの」から外した。
         `singfolio-store-listing.md` §6 を直した。公開中の `privacy-policy.md` は、アカウントを出す版が出るまで書き換えない
     -   [x] 7.5.3 アプリ: Public Profile に、公開ページを開く（`Open Page`）とリンクの共有（`Share Link`）。公開中のときだけ。**決定**: コピーは、新しいネイティブの依存（`expo-clipboard`）を足さず、
@@ -444,7 +444,7 @@ v1.0より後（公開機能・Requests）の実装順序は、
         **確かめていないこと**は §8「Requests（7.6）」（利用者の端末以外のブラウザ、スクリーンリーダー、アプリの削除操作、Android・実機、受付の `POST` の CPU 時間（7.7 の判断(1)））
 -   [ ] 7.7 アカウントを出す版のリリース（7.3〜7.6 を含む版）。**ここまでに残した未決・未確認を拾う場所。** 次を、リリースの前に済ませる。
     -   7.3.12 の「ユーザーの判断・作業が要る点」（iOS の App プライバシー・Google の同意画面の本番化・Play Console の申告・ポリシーの施行日）と、ポリシー・ストアの申告の反映
-        **利用規約**: 今は無い。アカウント版（公開ページ・Requests・取り下げ・停止の権限）に要るので、下書きを `docs/singfolio-terms-next.md` に書いた（2026-12-01。法律の専門家の確認は未。免責の条文は、リリース前に読み直す）。
+        **利用規約**: アカウント版（公開ページ・Requests・取り下げ・停止の権限）に要るので、下書き `singfolio-terms-next.md` を書き（2026-12-01）、7.7 で `docs/terms.md` に反映した（2026-12-05。免責の条文は読み直した。法律の専門家の確認は受けていない）。
         リリース手順で `docs/terms.md` として公開し（`privacy-policy.md` と同時）、Google の同意画面の「アプリケーション利用規約」・ストアの掲載に登録する。アプリ内にリンクを置くか（案: About）は、リリース前に決める。
         **（2026-12-01 の決定）** iOS の Google サインインは外さない。施行日は、ポリシーを反映する日（リリースの日）。
         **（2026-12-04 の決定）** App プライバシーは (A)（表の3項目だけ。SDK のマニフェストは写さない）。別アプリが (A) の申告で iOS の審査を2回通った。指摘されたら (B) へ足す（§6）。
@@ -453,14 +453,19 @@ v1.0より後（公開機能・Requests）の実装順序は、
         （今の公開中のポリシーは、アカウントの説明が無い版。「テスト中」のままでも、基本のスコープなら、テストユーザー以外もサインインできた）。URL は `https://yskms.github.io/singfolio/` と
         `/privacy-policy.html`。**`github.io` を拒否されたら**（**2026-12-01 に、ブランディングの入力は保存できた**: アプリ名・サポートメール・ホームページ・ポリシーの URL・承認済みドメイン `yskms.github.io`。「アプリを公開」は未。ロゴなし。
         リリースで利用規約の URL を足して公開する）、自分のドメイン（`singfolio.app`。Search Console で確認）に置く（Worker で静的に配る案。そのとき作る）。Play の削除の窓口（メールは案内まで）の形は、同じ構成の別アプリが審査を通った。
-        （`singfolio-privacy-policy-next.md` を `privacy-policy.md` に。`singfolio-store-listing.md` §6）。
+        （`privacy-policy.md`・`terms.md` に反映済み。`singfolio-store-listing.md` §6）。
     -   リリースの手順: `ACCOUNT_ENABLED`（`src/services/index.ts`）と `eas.json` の `account-test` を外す。7.3.13 の確認用ビルドはリリースしない（CLAUDE.md「アカウント（アプリ側）」）。
+        **進み具合（2026-12-05。ブランチ `chore/release-accounts`）**: 実機の確認（`account-test` の TestFlight build 5・Play 内部テスト versionCode 6。ニックネーム機能入り）は、利用者が OK とした。
+        済み: `ACCOUNT_ENABLED` のゲートと `account-test` を外した／ポリシー・利用規約を `docs/privacy-policy.md`・`docs/terms.md` に反映した（施行日は 2026年12月5日。下書きは削除し、保守メモを
+        `singfolio-policy-maintenance.md` へ移した）／About に利用規約の行を足した（`TERMS_OF_USE_URL`）。**未（順番）**: (1) main へのマージ・push（push した時点でポリシー・利用規約が公開される。
+        公開後に `/singfolio/privacy-policy.html#delete-account`・`/singfolio/terms.html` を確かめる）、(2) Google の同意画面に利用規約のURLを足して「アプリを公開」（利用者）、
+        (3) Play・App Store Connect の申告の入力（利用者。§6）、(4) 製品版のビルド（`--profile production`）と、Play・App Store への提出（審査）。
     -   Requests のアプリの画面・公開ページの、Android・実機・Safari・iOS・スクリーンリーダーでの確認（7.6.6 の本番での通しは、利用者の端末のブラウザで済んだ）。
     -   [x] **Cloudflare の Web Analytics の自動挿入**: 本番のページに、Cloudflare が `static.cloudflareinsights.com/beacon.min.js` を自動で足している（コードではない）。CSP が止めるので動かず、
         通信もしない（コンソールにエラーが出るだけ）。**CSP で止めたままにすると決めた**（ダッシュボードに無効にする操作が見つからない。§8「Requests（7.6）」）。
         公開ページの `Cache-Control` に `no-transform` を足す手は、本番で試した（2026-12-01）: ビーコンは止まるが、圧縮も止まり、1000曲のページの転送量が約14KB → 約227KBになるので、**採用しない**
         （元のコードに戻し、仮のスナップショットは削除した。§8「Requests（7.6）」）
-    -   [x] ポリシー・ストアの申告の Requests の記述が、実際の動き・Cloudflare の説明と合っているか（`singfolio-privacy-policy-next.md` 先頭の注意）。**2026-12-01 に確かめて直した**: 動き（IP を Turnstile に送らない・受信箱500件・`sfrq:` の24時間）はコードと合っていた。
+    -   [x] ポリシー・ストアの申告の Requests の記述が、実際の動き・Cloudflare の説明と合っているか（`singfolio-policy-maintenance.md`。下書きの先頭の注意を移したもの）。**2026-12-01 に確かめて直した**: 動き（IP を Turnstile に送らない・受信箱500件・`sfrq:` の24時間）はコードと合っていた。
         Cloudflare 側は、Turnstile 専用の Privacy Addendum があり（通常のポリシーを補う。Cloudflare は処理者であり、Turnstile の改善では管理者）、リンクと「改善にも使う」を足した。ローカルストレージ（Cloudflare の iframe に `cf.turnstile.u`）はテスト用キーでの実測。
         **本番のサイトキーでの実測は未**（Cookie・保存領域が同じか）。
     -   7.3.13 の「アカウントを出す版のリリース前に見る」と、7.4.11 の「アカウントを出す版のリリース前に、Android・実機で見る」（Android は実機で。Google のサインインは Play 署名のビルドが要る）。
