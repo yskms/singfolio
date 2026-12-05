@@ -114,6 +114,28 @@ SHOW MODE
 -   English: `First release.`
 -   日本語: `初回リリース。`
 
+### リリースノート（1.1.0）
+
+Google Play は1言語あたり500文字まで。App Store の「このバージョンの新機能」にも同じ文面を使う。
+
+```text
+New in 1.1.0
+• Optional account: sign in with Apple or Google. Your songs stay on your device and are never uploaded unless you publish.
+• Public page: share your Ready songs at singfolio.app/your-name. Choose a display name, a bio, and which tags to show. My Key, private notes, and status are never published.
+• Requests: visitors can request a song from your page, and you read them in the app.
+• Auto Publish (optional): keep your page up to date as you edit.
+• Terms of Use added to About.
+```
+
+```text
+1.1.0の新機能
+• アカウント（任意）: AppleまたはGoogleでサインインできます。曲は端末に保存されたままで、公開しないかぎりアップロードされません。
+• 公開ページ: 「歌える」曲を singfolio.app/あなたの名前 で公開できます。表示名・自己紹介・公開するタグを選べます。キー・非公開メモ・ステータスは公開されません。
+• リクエスト: 公開ページを見た人から曲のリクエストを受け取り、アプリで確認できます。
+• 自動公開（任意）: 編集に合わせて公開ページを更新します。
+• Aboutに利用規約を追加しました。
+```
+
 ### 年齢指定（Age Rating）
 
 質問には、すべて「なし」と答える。**「広告（Advertising）」は「いいえ」**（広告を表示しない）。
