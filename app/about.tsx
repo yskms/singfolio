@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FONT_LICENSES, type FontLicense } from '../src/legal/fontLicenses';
-import { MUSICBRAINZ_URL, PRIVACY_POLICY_URL } from '../src/legal/legalUrls';
+import { MUSICBRAINZ_URL, PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../src/legal/legalUrls';
 import { reflowLicense } from '../src/legal/reflowLicense';
 import { decorative } from '../ui/decorative';
 import { useI18n } from '../ui/i18n';
@@ -56,6 +56,12 @@ export default function AboutScreen() {
           external
           // ブラウザで開く。開けなくても（ブラウザが無い端末は、まず無い）、アプリの動作には影響しない。
           onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
+        />
+        <SettingsRow
+          label={t('about.termsOfUse')}
+          accessibilityHint={t('about.opensInBrowserHint')}
+          external
+          onPress={() => void Linking.openURL(TERMS_OF_USE_URL).catch(() => undefined)}
         />
         <SettingsRow label={t('about.licenses')} onPress={() => router.push('/licenses')} />
 

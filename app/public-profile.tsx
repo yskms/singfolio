@@ -14,7 +14,7 @@ const SCREEN_OPTIONS = {
 
 // Public Profile。Profile タブから開く。`username` の確保・Display Name と Bio・Publish・Unpublish。中身は `PublicProfileSection`。
 //
-// **アカウントが使えないビルド（`account.available` が偽。リリースのビルドは 7.3.13 まで）では、画面ごと開かない**。
+// **アカウントが使えないビルド（`account.available` が偽）では、画面ごと開かない**。
 // Profile の入口を出さないだけでは、`singfolio://public-profile` のリンクで開けてしまう（Account と同じ）。先頭の画面へ戻す。
 export default function PublicProfileScreen() {
   const { t } = useI18n();

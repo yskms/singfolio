@@ -81,28 +81,15 @@ const authBrowser: AuthBrowser = {
   },
 };
 
-/**
- * アカウント（サインイン・ログアウト・削除）を、このビルドで使えるようにするか。偽なら `auth` を注入せず、
- * Settings の「Account」の入口も出ない（`account.available` が偽）。
- *
- * **リリースのビルドでは、7.3.13（本物のApple・Googleでの確認）が済むまで偽のまま**にしてある。Workerが
- * 未デプロイで（本番は nonce と HTTPS の検査だけ）、プライバシーポリシー・ストアの申告も、まだアカウントを
- * 前提にしていない（7.3.12）ため。開発のビルド（`__DEV__`）では常に使える。署名したビルドで確かめるとき
- * （7.3.13）は、`EXPO_PUBLIC_SINGFOLIO_ACCOUNT=1` を付けてビルドする（JSバンドルに埋め込まれる）。
- * 7.3.12・7.3.13 が済んだら、この条件ごと外す。
- */
-const ACCOUNT_ENABLED = __DEV__ || process.env.EXPO_PUBLIC_SINGFOLIO_ACCOUNT === '1';
-
 let servicesPromise: Promise<Services> | null = null;
 
 /**
- * Auto Publish を動かし始める（アカウントを使えるビルドだけ。そうでなければ、何も監視せず、何も送らない）。起動の少しあとに、前回送れていない
+ * Auto Publish を動かし始める（既定はオフの設定で、公開中の利用者だけが送る）。起動の少しあとに、前回送れていない
  * 変更を確認し、アプリが**前面に戻ったとき**にも確認する。背景では確認を始めない（待ちのタイマーが背景で発火しても、`isForeground` が偽なので
  * 試さず、前面に戻ったときのこの確認に任せる。通信の途中でアプリが止まると、サーバーでは済んでいるのに、端末は結果を記録できず、次が版の
  * 食い違いになる）。`getServices()` が成功したときに1回だけ呼ばれる（Service を使い回す）。
  */
 function startAutoPublish(services: Services): Services {
-  if (!ACCOUNT_ENABLED) return services;
   services.autoPublish.start();
   let previous = AppState.currentState;
   AppState.addEventListener('change', (state) => {
@@ -144,28 +131,26 @@ export function getServices(): Promise<Services> {
           // Appleのネイティブのサインインは iOS だけ。AndroidのAppleは Web 経由（Custom Tab。認可コードを返し、
           // IDトークンへの交換はWorkerがする）。Googleは両OS（自作のExpoモジュール。ネイティブ側が無いビルドでも、
           // importでは落ちず、呼んだときに失敗する）。
-          auth: ACCOUNT_ENABLED
-            ? {
-                idTokenProviders: {
-                  google: createGoogleSignInRepository({ signInWithGoogle }),
-                  ...(Platform.OS === 'ios'
-                    ? { apple: createAppleSignInRepository(AppleAuthentication) }
-                    : {}),
-                },
-                authCodeProviders:
-                  Platform.OS === 'android' ? { apple: createAppleWebSignInRepository(authBrowser) } : {},
-                // 検証用の値 `V`（32バイトの乱数。43字の base64url）。
-                randomVerifier: () => bytesToBase64Url(getRandomBytes(32)),
-                fetch,
-                storage: secureStorage,
-                sha256Base64Url: async (text) =>
-                  base64ToBase64Url(
-                    await digestStringAsync(CryptoDigestAlgorithm.SHA256, text, {
-                      encoding: CryptoEncoding.BASE64,
-                    }),
-                  ),
-              }
-            : undefined,
+          auth: {
+            idTokenProviders: {
+              google: createGoogleSignInRepository({ signInWithGoogle }),
+              ...(Platform.OS === 'ios'
+                ? { apple: createAppleSignInRepository(AppleAuthentication) }
+                : {}),
+            },
+            authCodeProviders:
+              Platform.OS === 'android' ? { apple: createAppleWebSignInRepository(authBrowser) } : {},
+            // 検証用の値 `V`（32バイトの乱数。43字の base64url）。
+            randomVerifier: () => bytesToBase64Url(getRandomBytes(32)),
+            fetch,
+            storage: secureStorage,
+            sha256Base64Url: async (text) =>
+              base64ToBase64Url(
+                await digestStringAsync(CryptoDigestAlgorithm.SHA256, text, {
+                  encoding: CryptoEncoding.BASE64,
+                }),
+              ),
+          },
         },
       ),
     )

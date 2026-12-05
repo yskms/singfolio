@@ -108,6 +108,7 @@ export const ja: Record<MessageKey, Message> = {
   'about.showLicense': 'ライセンスを表示',
   'about.hideLicense': 'ライセンスを隠す',
   'about.privacyPolicy': 'プライバシーポリシー',
+  'about.termsOfUse': '利用規約',
   'about.opensInBrowserHint': 'ブラウザで開きます',
   'about.licenses': 'オープンソースライセンス',
   'licenses.intro':

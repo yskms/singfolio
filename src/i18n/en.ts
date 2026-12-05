@@ -134,6 +134,7 @@ export const en = {
   'about.showLicense': 'Show license',
   'about.hideLicense': 'Hide license',
   'about.privacyPolicy': 'Privacy Policy',
+  'about.termsOfUse': 'Terms of Use',
   'about.opensInBrowserHint': 'Opens in your browser',
   'about.licenses': 'Open source licenses',
   'licenses.intro':

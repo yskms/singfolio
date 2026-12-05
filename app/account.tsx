@@ -17,7 +17,7 @@ const SCREEN_OPTIONS = {
 
 // Account。Settings タブから開く。ログイン・ログアウト・ほかの端末のログアウト・アカウントの削除。中身は `AccountSection`。
 //
-// **アカウントが使えないビルド（`account.available` が偽。リリースのビルドは 7.3.13 まで）では、画面ごと開かない**。
+// **アカウントが使えないビルド（`account.available` が偽）では、画面ごと開かない**。
 // Settings の行を出さないだけでは、`singfolio://account` のリンクで開けてしまう（実測）。先頭の画面へ戻す。
 export default function AccountScreen() {
   const { colors } = useTheme();
