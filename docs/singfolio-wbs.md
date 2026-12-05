@@ -451,15 +451,15 @@ v1.0より後（公開機能・Requests）の実装順序は、
         Google の同意画面は、基本のスコープだけなので検証は必須ではない（ロゴ・アプリ名を出すときだけブランドの検証）。**「アプリを公開」（本番環境）には、アプリ名・サポートメール・ホームページ・
         プライバシー ポリシーの URL が要る**（コンソールが断る。2026-12-01）。**ブランディングの入力は先に済ませて保存するが、「アプリを公開」は、アカウント版のポリシーを `privacy-policy.md` に反映して push したあとに押す**
         （今の公開中のポリシーは、アカウントの説明が無い版。「テスト中」のままでも、基本のスコープなら、テストユーザー以外もサインインできた）。URL は `https://yskms.github.io/singfolio/` と
-        `/privacy-policy.html`。**`github.io` を拒否されたら**（**2026-12-01 に、ブランディングの入力は保存できた**: アプリ名・サポートメール・ホームページ・ポリシーの URL・承認済みドメイン `yskms.github.io`。「アプリを公開」は未。ロゴなし。
-        リリースで利用規約の URL を足して公開する）、自分のドメイン（`singfolio.app`。Search Console で確認）に置く（Worker で静的に配る案。そのとき作る）。Play の削除の窓口（メールは案内まで）の形は、同じ構成の別アプリが審査を通った。
+        `/privacy-policy.html`。**`github.io` を拒否されたら**（**2026-12-01 に、ブランディングの入力は保存できた**: アプリ名・サポートメール・ホームページ・ポリシーの URL・承認済みドメイン `yskms.github.io`。ロゴなし。
+        リリースで利用規約の URL を足して「アプリを公開」した。公開ステータスは本番環境）、自分のドメイン（`singfolio.app`。Search Console で確認）に置く（Worker で静的に配る案。そのとき作る）。Play の削除の窓口（メールは案内まで）の形は、同じ構成の別アプリが審査を通った。
         （`privacy-policy.md`・`terms.md` に反映済み。`singfolio-store-listing.md` §6）。
     -   リリースの手順: `ACCOUNT_ENABLED`（`src/services/index.ts`）と `eas.json` の `account-test` を外す。7.3.13 の確認用ビルドはリリースしない（CLAUDE.md「アカウント（アプリ側）」）。
         **進み具合（2026-12-05）**: 実機の確認（`account-test` の TestFlight build 5・Play 内部テスト versionCode 6。ニックネーム機能入り）は、利用者が OK とした。
         済み: `ACCOUNT_ENABLED` のゲートと `account-test` を外した／ポリシー・利用規約を `docs/privacy-policy.md`・`docs/terms.md` に反映した（施行日は 2026年12月5日。下書きは削除し、保守メモを
         `singfolio-policy-maintenance.md` へ移した）／About に利用規約の行を足した（`TERMS_OF_USE_URL`）。**マージ・push 済み（e2e9088）。公開を確かめた**: `/singfolio/privacy-policy.html`（`#delete-account` ほかのアンカー・施行日）・`/singfolio/terms.html` が 200、下書き・保守メモ・WBS は 404。
-        **未（順番）**: (2) Google の同意画面に利用規約のURLを足して「アプリを公開」（利用者）、
-        (3) Play・App Store Connect の申告の入力（利用者。§6）、(4) 製品版のビルド（`--profile production`）と、Play・App Store への提出（審査）。
+        (2) Google の同意画面に利用規約のURLを足して「アプリを公開」した（公開ステータスは本番環境。ユーザー数 0 / 上限 100。ロゴなし）。製品版のビルド（`--profile production`）も作った（iOS 1.1.0 build 6・Android versionCode 7）。
+        **未（順番）**: (3) Play・App Store Connect の申告の入力（利用者。§6。掲載文の「アカウント登録なし」も、§6 の内容に直す）、(4) Play・App Store への提出（審査）。
     -   Requests のアプリの画面・公開ページの、Android・実機・Safari・iOS・スクリーンリーダーでの確認（7.6.6 の本番での通しは、利用者の端末のブラウザで済んだ）。
     -   [x] **Cloudflare の Web Analytics の自動挿入**: 本番のページに、Cloudflare が `static.cloudflareinsights.com/beacon.min.js` を自動で足している（コードではない）。CSP が止めるので動かず、
         通信もしない（コンソールにエラーが出るだけ）。**CSP で止めたままにすると決めた**（ダッシュボードに無効にする操作が見つからない。§8「Requests（7.6）」）。
