@@ -62,9 +62,13 @@ EVERYTHING A SINGER NEEDS
 SHOW MODE
 Hand your phone to a friend and let them see what you can sing. Show Mode lists your Ready songs by artist, with search and tag filters. It shows nothing private: no keys, no notes, no editing.
 
+PUBLIC PAGE (OPTIONAL)
+Sign in with Apple or Google to publish your Ready songs on a web page at singfolio.app/your-name. Choose a display name, a bio, and the tags you want to show. My Key, private notes, and status are never published. Visitors can send you a song request from the page, and you read them in the app. Unpublish any time.
+
 PRIVATE BY DESIGN
-• No account, no ads, no tracking
-• Your song list stays on your device
+• Everything works without an account
+• No ads, no tracking
+• Your song list stays on your device unless you choose to publish
 • Suggestions are optional. They send only what you type in Title and Artist to Apple to find matches, and you can turn them off in Settings
 
 Light and dark mode. English and Japanese.
@@ -99,9 +103,13 @@ Singfolioは、歌う人のためのレパートリー管理アプリです。�
 SHOW MODE
 スマートフォンを友だちに見せて、歌える曲を伝えられます。Show Modeは「歌える」曲をアーティストごとに並べ、検索とタグの絞り込みができます。キーも非公開メモも出ず、編集もできません。
 
+公開ページ（任意）
+AppleまたはGoogleでサインインすると、「歌える」曲を singfolio.app/あなたの名前 のWebページで公開できます。表示名・自己紹介・見せるタグを選べます。キー・非公開メモ・ステータスは公開されません。公開ページを見た人から曲のリクエストを受け取り、アプリで確認できます。公開は、いつでも取りやめられます。
+
 プライベートな設計
-• アカウント登録なし、広告なし、トラッキングなし
-• 曲のリストは、端末の中だけに保存
+• アカウントがなくても、すべての機能が使えます
+• 広告なし、トラッキングなし
+• 曲のリストは、公開しないかぎり、端末の中だけに保存
 • 候補は任意です。曲名・アーティストの入力欄に入力した文字だけを、候補を探すためにAppleへ送ります。設定でオフにできます
 
 ライトモード・ダークモードに対応。日本語・英語で使えます。
@@ -155,20 +163,26 @@ New in 1.1.0
 
 ### App Review のメモ
 
-App Store Connect の「App Review に関する情報」の「メモ」（4,000文字まで）に、次の英文を入れる。サインインは
-不要なので、「サインインが必要です」はオフ。連絡先は利用者のもの。審査する人に、ログインが無いこと、通信が
-候補だけであること、試し方を伝える。
+App Store Connect の「App Review に関する情報」の「メモ」（4,000文字まで）に、次の英文を入れる（1.1.0 向けに、アカウント・
+公開ページ・Requests を含む内容に直した。1.0.0 の文面は、ここを書き換える前の履歴にある）。アカウントは任意で、審査用のデモアカウントは
+不要なので、「サインインが必要です」はオフ。連絡先は利用者のもの。審査する人に、通信の一覧と、試し方を伝える。
 
 ```text
-Singfolio is a repertoire manager for people who sing. No account or sign-in is required. All data is stored on the device.
+Singfolio is a repertoire manager for people who sing. All songs are stored on the device. An account is optional: nothing in the app requires one, and signing in does not upload any songs.
 
-The only network use is the optional "Suggestions" feature (Settings tab > Suggestions, on by default). While the user types in the Artist or Title field, the typed text is sent to Apple's public iTunes Search API to show suggestions. Nothing else is sent, and nothing is sent when the switch is turned off. Suggestions are only an input aid: the user can always type any artist and title and save them.
+Network use, all optional:
+1. "Suggestions" (Settings tab > Suggestions, on by default). While the user types in the Artist or Title field, the typed text is sent to Apple's public iTunes Search API to show suggestions. Nothing else is sent, and nothing is sent when the switch is turned off. Suggestions are only an input aid: the user can always type any artist and title and save them.
+2. Account (Settings tab > Account): Sign in with Apple or Sign in with Google. A reviewer can sign in with their own Apple Account and delete the account from the same screen (Delete account asks for the same sign-in again). The server stores only an opaque account identifier and when it was last used; it stores no name or email address. Accounts unused for one year are deleted automatically, except accounts with a published profile. Deleting an account does not delete songs, which stay on the device.
+3. Public profile (Profile tab > Public Profile, after signing in). The Display Name, Bio, and username the user types, their songs marked Ready (title and artist), and the tags they choose to make public are shown on a web page at singfolio.app/<username>. Nothing is published until the user taps Publish Now, and Unpublish Profile removes it. My Key, private notes, and status are never sent. Delete account also removes the published profile.
+4. Song requests: a visitor to a public page can send the owner a song request, chosen from the owner's songs, with an optional animal icon and color picked from a fixed list. There is no free text, and no replies or comments. Only the owner can read and delete requests, in the app. The form on the page uses Cloudflare Turnstile (loaded only when a visitor taps Request).
+
+No demo account is needed: nothing requires an account, and a reviewer can try the public profile with their own Apple Account.
 
 How to try the app:
 1. Songs tab > "+" > enter an artist and a title > Save.
 2. Songs tab > tap the Practice or Want tile to filter. Each row then has a button that moves the song to the next status.
 3. Profile tab > "Show My Songs" opens Show Mode, a read-only list of the Ready songs (it never shows keys or notes).
-4. Settings tab: appearance, language (English / Japanese), Suggestions, tags, artists, About.
+4. Settings tab: appearance, language (English / Japanese), Suggestions, tags, artists, Account, About.
 
 The app has no ads, no in-app purchases, and no tracking. Privacy policy: https://yskms.github.io/singfolio/privacy-policy.html
 ```
@@ -390,7 +404,7 @@ Cloudflare が配信と不正対策のために、リクエストの情報を処
 -   **Sign in with Apple**: ガイドライン 4.8 は、サードパーティのログインを出すアプリに、プライバシーに配慮したログイン（Sign in with Apple が該当する）を
     同等に出すことを求める。Apple のボタンは `AppleAuthenticationButton`（OSの部品）を使っている。
 -   **アカウントの削除（5.1.1(v)）**: アカウントを作れるアプリは、アプリ内で削除を始められることが必要。Settings > Account > Delete account（再認証つき）。
--   **App Review のメモ**に足す文（§2 の英文の「No account or sign-in is required.」を、次に直す）:
+-   **App Review のメモ**: §2 の英文に、反映済み（アカウント・公開ページ・Requests。下は、その元になった下書き）:
 
 ```text
 An account is optional. Nothing in the app requires one, and signing in does not upload any songs. Settings tab > Account offers Sign in with Apple and Sign in with Google. A reviewer can sign in with their own Apple Account and delete the account from the same screen (Delete account asks for the same sign-in again). The server stores only an opaque account identifier and when it was last used; it stores no name or email address. Accounts unused for one year are deleted automatically, except accounts with a published profile. Deleting an account does not delete songs, which stay on the device.
